@@ -20,6 +20,8 @@
 - [x] Hangok és zene beállítása, ki-/bekapcsolható opció
 - [x] Robbanás hatótávolság és robbanásjelzés
 - [x] Egyszerű ellenség, akit fel lehet robbantani, illetve a bomba és a fal közé lehet zárni
+- [x] Kijárat mező megjelenítése és győzelem/vesztés állapotok
+- [x] Halott szörnyek nyomainak eltűnése és reset megerősítése
 - [ ] Játékos skin váltó felület
 - [ ] Lokalizációs rendszer (+ magyar, angol, német)
 

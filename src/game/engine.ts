@@ -22,6 +22,12 @@ export interface ExplosionCell {
 import type { PowerUpState } from "./powerups";
 import { createEnemy, DEFAULT_ENEMY_COUNT, type EnemyState } from "./enemies";
 
+export type GameStatus = "playing" | "won" | "lost";
+
+interface DeadEnemyRemain extends ExplosionCell {
+  ttl: number;
+}
+
 export interface GameState {
   width: number;
   height: number;
@@ -35,6 +41,9 @@ export interface GameState {
   audioEnabled: boolean;
   enemies: EnemyState[];
   blastPreview: ExplosionCell[];
+  exit: ExplosionCell | null;
+  status: GameStatus;
+  deadEnemyRemains: DeadEnemyRemain[];
 }
 
 export const DEFAULT_WIDTH = 11;
@@ -86,6 +95,9 @@ export function createInitialGameState(): GameState {
       createEnemy(4 + index * 1, 4 + (index % 2) * 1)
     ),
     blastPreview: [],
+    exit: { x: width - 2, y: height - 2 },
+    status: "playing",
+    deadEnemyRemains: [],
   };
 }
 
@@ -108,10 +120,42 @@ export function loadGameStateFromStorage(): GameState | null {
   }
 
   try {
-    return JSON.parse(rawState) as GameState;
+    const parsed = JSON.parse(rawState) as Partial<GameState>;
+    const fallback = createInitialGameState();
+
+    return {
+      ...fallback,
+      ...parsed,
+      player: {
+        ...fallback.player,
+        ...(parsed.player ?? {}),
+      },
+      board: parsed.board ?? fallback.board,
+      bombs: parsed.bombs ?? fallback.bombs,
+      explosions: parsed.explosions ?? fallback.explosions,
+      enemies: parsed.enemies ?? fallback.enemies,
+      blastPreview: parsed.blastPreview ?? fallback.blastPreview,
+      exit: parsed.exit ?? fallback.exit,
+      deadEnemyRemains: parsed.deadEnemyRemains ?? fallback.deadEnemyRemains,
+      powerUp: parsed.powerUp ?? fallback.powerUp,
+      audioEnabled: parsed.audioEnabled ?? fallback.audioEnabled,
+      status: parsed.status ?? fallback.status,
+      timeLeft: parsed.timeLeft ?? fallback.timeLeft,
+      score: parsed.score ?? fallback.score,
+      width: parsed.width ?? fallback.width,
+      height: parsed.height ?? fallback.height,
+    };
   } catch {
     return null;
   }
+}
+
+export function clearGameStateFromStorage(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.removeItem(STORAGE_KEY);
 }
 
 export function canMove(state: GameState, nextX: number, nextY: number): boolean {
@@ -128,6 +172,10 @@ export function canMove(state: GameState, nextX: number, nextY: number): boolean
 }
 
 export function movePlayer(state: GameState, direction: "up" | "down" | "left" | "right"): GameState {
+  if (state.status !== "playing") {
+    return state;
+  }
+
   const delta = {
     up: { x: 0, y: -1 },
     down: { x: 0, y: 1 },
@@ -148,6 +196,10 @@ export function movePlayer(state: GameState, direction: "up" | "down" | "left" |
     player: { ...state.player, x: nextX, y: nextY },
   };
 
+  const reachedExit = nextState.exit && nextState.player.x === nextState.exit.x && nextState.player.y === nextState.exit.y;
+  const allEnemiesCleared = nextState.enemies.every((enemy) => !enemy.alive);
+  const status = nextState.player.lives <= 0 || nextState.timeLeft <= 0 ? "lost" : reachedExit && allEnemiesCleared ? "won" : "playing";
+
   if (nextState.powerUp && nextState.powerUp.x === nextX && nextState.powerUp.y === nextY) {
     const collected = nextState.powerUp.type;
     return {
@@ -158,23 +210,29 @@ export function movePlayer(state: GameState, direction: "up" | "down" | "left" |
         lives: collected === "bomb" ? nextState.player.lives + 1 : nextState.player.lives,
         speed: collected === "speed" ? nextState.player.speed + 1 : nextState.player.speed,
       },
+      status,
     };
   }
 
-  return nextState;
+  return {
+    ...nextState,
+    status,
+  };
 }
 
 export function placeBomb(state: GameState): GameState {
+  if (state.status !== "playing") {
+    return state;
+  }
+
   if (state.bombs.some((bomb) => bomb.x === state.player.x && bomb.y === state.player.y)) {
     return state;
   }
 
-  const preview = getBlastCells(state, state.player.x, state.player.y, 2);
-
   return {
     ...state,
     bombs: [...state.bombs, { x: state.player.x, y: state.player.y, timer: 3, range: 2 }],
-    blastPreview: preview,
+    blastPreview: [],
   };
 }
 
@@ -207,6 +265,20 @@ function getBlastCells(state: GameState, x: number, y: number, range: number): E
 }
 
 export function tickGame(state: GameState): GameState {
+  if (state.status !== "playing") {
+    const nextDeadEnemyRemains = state.deadEnemyRemains
+      .map((cell) => ({ ...cell, ttl: (cell.ttl ?? 3) - 1 }))
+      .filter((cell) => (cell.ttl ?? 3) > 0);
+
+    return {
+      ...state,
+      deadEnemyRemains: nextDeadEnemyRemains,
+    };
+  }
+
+  const nextDeadEnemyRemains = state.deadEnemyRemains
+    .map((cell) => ({ ...cell, ttl: (cell.ttl ?? 3) - 1 }))
+    .filter((cell) => (cell.ttl ?? 3) > 0);
   const tickingBombs = state.bombs.map((bomb) => ({ ...bomb, timer: bomb.timer - 1 }));
   const nextBombs = tickingBombs.filter((bomb) => bomb.timer > 0);
 
@@ -220,19 +292,41 @@ export function tickGame(state: GameState): GameState {
     }
   });
 
-  const survivors = state.enemies.filter((enemy) => !explosionCells.some(({ x, y }) => enemy.x === x && enemy.y === y));
+  const aliveEnemies = state.enemies.filter((enemy) => enemy.alive);
+  const blastedEnemies = aliveEnemies.filter((enemy) => explosionCells.some(({ x, y }) => enemy.x === x && enemy.y === y));
+  const survivors = aliveEnemies.filter((enemy) => !blastedEnemies.some((blastedEnemy) => blastedEnemy.x === enemy.x && blastedEnemy.y === enemy.y));
   const movedEnemies = survivors.map((enemy) => moveEnemy(state, enemy));
-  const enemies = movedEnemies.length >= DEFAULT_ENEMY_COUNT
-    ? movedEnemies.map((enemy) => ({ ...enemy, trapped: isTrapped(state, enemy.x, enemy.y) }))
-    : [
-        ...movedEnemies.map((enemy) => ({ ...enemy, trapped: isTrapped(state, enemy.x, enemy.y) })),
-        ...Array.from({ length: DEFAULT_ENEMY_COUNT - movedEnemies.length }, (_, index) =>
-          createEnemy(4 + index, 4 + (index % 2))
-        ),
-      ];
+  const deadEnemies = [
+    ...state.enemies.filter((enemy) => !enemy.alive),
+    ...blastedEnemies.map((enemy) => ({ ...enemy, alive: false, trapped: false })),
+  ];
+  const enemies = [
+    ...deadEnemies,
+    ...movedEnemies.map((enemy) => ({ ...enemy, trapped: isTrapped(state, enemy.x, enemy.y) })),
+  ];
 
   const scoreGain = explosionCells.filter(({ x, y }) => state.board[y][x] === "breakable").length;
   const nextScore = state.score + scoreGain;
+  const playerHit = explosionCells.some(({ x, y }) => state.player.x === x && state.player.y === y);
+  const playerCaughtByEnemy = movedEnemies.some((enemy) => enemy.x === state.player.x && enemy.y === state.player.y);
+  const nextPlayer = playerHit || playerCaughtByEnemy ? { ...state.player, lives: 0 } : state.player;
+
+  const nextEnemies = enemies.map((enemy) => {
+    if (explosionCells.some(({ x, y }) => enemy.x === x && enemy.y === y)) {
+      return { ...enemy, alive: false, trapped: false };
+    }
+
+    return enemy;
+  });
+
+  const allEnemiesCleared = nextEnemies.every((enemy) => !enemy.alive);
+  const exitReached = state.exit && nextPlayer.x === state.exit.x && nextPlayer.y === state.exit.y;
+  const nextStatus = nextPlayer.lives <= 0 || state.timeLeft <= 1 || playerCaughtByEnemy ? "lost" : exitReached && allEnemiesCleared ? "won" : state.status;
+
+  const deadEnemyRemains = [
+    ...nextDeadEnemyRemains,
+    ...blastedEnemies.map((enemy) => ({ x: enemy.x, y: enemy.y, ttl: 3 })),
+  ].filter((cell, index, cells) => cells.findIndex((candidate) => candidate.x === cell.x && candidate.y === cell.y) === index);
 
   return {
     ...state,
@@ -241,8 +335,11 @@ export function tickGame(state: GameState): GameState {
     board,
     timeLeft: Math.max(0, state.timeLeft - 1),
     score: nextScore,
-    enemies,
+    enemies: nextEnemies,
     blastPreview: [],
+    player: nextPlayer,
+    status: nextStatus,
+    deadEnemyRemains,
   };
 }
 

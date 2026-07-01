@@ -11,17 +11,15 @@ Ez a projekt egy klasszikus Atomic Bomberman játék React + Vite környezetben.
 
 ## Fő funkciók
 
-- fix pálya méret: minimum 10x14
-- több pályaszint és konfigurálható pályák
-- idővisszaszámlálás és pontszámmérés
-- bombák, power-upok, extra élet
-- robbanás hatótávolság és robbanásjelzés
-- egyszerű ellenség, akit a bomba felrobbant, illetve a fal és bomba közé lehet zárni
-- pályaszerkesztő későbbi bővítés
-- játékos skin csere / egyszerű skin szerkesztő
-- többnyelvű felület: magyar elsőként, később angol és német
-- zene, hanghatások, ki-/bekapcsolható audio
-- billentyűzet támogatás és mobilbarát kezelhetőség
+- fix pálya méret: 11x11
+- idővisszaszámlálás, pontszámmérés és mentés localStorage-ba
+- bombák, power-upok, extra élet és sebesség
+- robbanás hatótávolság, robbanásjelzés és villanás effekt
+- egyszerű ellenségek, akiket a bomba elpusztít, és akik a játékost is megpróbálhatják elkapni
+- kijárat mező, amely csak akkor aktív, ha minden szörny megsemmisült
+- győzelem / vereség állapotok: lejárt idő, bomba, szörny vagy kijárat elérése
+- zene, hanghatások, ki-/bekapcsolható audio, reset gomb megerősítéssel
+- billentyűzet támogatás és egyszerű restart funkció
 
 ## Fejlesztési irányok
 

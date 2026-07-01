@@ -75,4 +75,59 @@ describe("game engine", () => {
 
     expect(restored).toEqual(nextState);
   });
+
+  it("normalizes legacy saved states that omit newer fields", () => {
+    const state = createInitialGameState();
+    const legacyState = JSON.parse(JSON.stringify(state));
+    delete legacyState.deadEnemyRemains;
+
+    window.localStorage.setItem("atomic-bomberman-save-v1", JSON.stringify(legacyState));
+    const restored = loadGameStateFromStorage();
+
+    expect(restored?.deadEnemyRemains).toEqual([]);
+    expect(restored?.exit).toEqual({ x: 9, y: 9 });
+    expect(restored?.status).toBe("playing");
+  });
+
+  it("kills an enemy when the explosion reaches it and prevents respawn", () => {
+    const state = createInitialGameState();
+    const enemy = state.enemies[0];
+    state.enemies[0] = { ...enemy, x: 3, y: 3, alive: true };
+
+    const exploded = tickGame({
+      ...state,
+      bombs: [{ x: 3, y: 3, timer: 0, range: 1 }],
+    });
+
+    expect(exploded.enemies[0].alive).toBe(false);
+    expect(exploded.enemies[0].x).toBe(3);
+    expect(exploded.enemies[0].y).toBe(3);
+  });
+
+  it("kills the player when the explosion reaches them", () => {
+    const state = createInitialGameState();
+
+    const exploded = tickGame({
+      ...state,
+      player: { ...state.player, x: 3, y: 3 },
+      bombs: [{ x: 3, y: 3, timer: 0, range: 1 }],
+    });
+
+    expect(exploded.player.lives).toBe(0);
+  });
+
+  it("opens the exit once all enemies are cleared and wins when the player reaches it", () => {
+    const state = createInitialGameState();
+    const cleared = {
+      ...state,
+      enemies: state.enemies.map((enemy) => ({ ...enemy, alive: false, deathTimer: 0 })),
+      player: { ...state.player, x: 8, y: 9 },
+    };
+
+    const afterTick = tickGame(cleared);
+    const won = movePlayer(afterTick, "right");
+
+    expect(afterTick.exit).toEqual({ x: 9, y: 9 });
+    expect(won.status).toBe("won");
+  });
 });
