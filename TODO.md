@@ -13,6 +13,9 @@
 - [x] Bombák elhelyezése és robbanás logika
 - [x] Falak, ütközések és törhető blokkok kezelése
 - [x] Játékidő visszaszámlálás és pontszám kijelzése
+- [x] Életek kezelése (alap 3) és azonnali vereség első találatnál
+- [x] Egyszerre aktív bombák limitálása (alap 2), robbanás után újra lerakható
+- [x] Pause/Folytatás funkció (gomb + billentyű)
 
 ## Játékkiegészítők
 - [x] Ajándékok / power-upok megjelenítése
@@ -20,6 +23,7 @@
 - [x] Hangok és zene beállítása, ki-/bekapcsolható opció
 - [x] Robbanás hatótávolság és robbanásjelzés
 - [x] Egyszerű ellenség, akit fel lehet robbantani, illetve a bomba és a fal közé lehet zárni
+- [x] Ellenség követési logika járható mezőkön (játékos levadászása)
 - [x] Kijárat mező megjelenítése és győzelem/vesztés állapotok
 - [x] Halott szörnyek nyomainak eltűnése és reset megerősítése
 - [ ] Játékos skin váltó felület
@@ -27,7 +31,7 @@
 
 ## Mentés és konfiguráció
 - [x] Mentés localStorage-ba
-- [ ] Pályaszintek konfigurálása JSON fájlban
+- [x] Pályaszintek konfigurálása JSON fájlban
 - [ ] Játékmenet újratöltése és folytatása mentett állással
 - [ ] Későbbi online mentés / adatbázis tervezése
 

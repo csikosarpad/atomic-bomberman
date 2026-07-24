@@ -1,0 +1,86 @@
+{
+  "levels": [
+    {
+      "id": "classic-1",
+      "name": "Classic Grid",
+      "timeLeft": 90,
+      "maxActiveBombs": 2,
+      "player": {
+        "x": 1,
+        "y": 1,
+        "lives": 3,
+        "speed": 1
+      },
+      "exit": {
+        "x": 9,
+        "y": 9
+      },
+      "powerUp": {
+        "x": 3,
+        "y": 3,
+        "type": "bomb"
+      },
+      "enemies": [
+        { "x": 8, "y": 1 },
+        { "x": 3, "y": 2 },
+        { "x": 9, "y": 3 },
+        { "x": 7, "y": 5 },
+        { "x": 5, "y": 7 }
+      ],
+      "layout": [
+        "WWWWWWWWWWW",
+        "W...B.....W",
+        "W.W.WWW.W.W",
+        "W.B...B...W",
+        "W.W.W.W.W.W",
+        "W...BBB...W",
+        "W.W.W.W.W.W",
+        "W...B...B.W",
+        "W.WWW.W.W.W",
+        "W.....B...W",
+        "WWWWWWWWWWW"
+      ]
+    },
+    {
+      "id": "classic-2",
+      "name": "Classic Grid 2",
+      "timeLeft": 90,
+      "maxActiveBombs": 2,
+      "player": {
+        "x": 1,
+        "y": 1,
+        "lives": 3,
+        "speed": 1
+      },
+      "exit": {
+        "x": 9,
+        "y": 9
+      },
+      "powerUp": {
+        "x": 3,
+        "y": 3,
+        "type": "bomb"
+      },
+      "enemies": [
+        { "x": 3, "y": 2 },
+        { "x": 5, "y": 2 },
+        { "x": 7, "y": 2 },
+        { "x": 3, "y": 4 },
+        { "x": 7, "y": 4 }
+      ],
+      "layout": [
+        "WWWWWWWWWWW",
+        "W.........W",
+        "W.W.W.W.W.W",
+        "W..B.B.B.BW",
+        "W.W.W.W.W.W",
+        "W..B.B.B.BW",
+        "W.W.W.W.W.W",
+        "W..B.B.B.BW",
+        "W.W.W.W.W.W",
+        "W..B.B.B..W",
+        "WWWWWWWWWWW"
+      ]
+    }
+  ]
+}

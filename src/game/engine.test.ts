@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { canMove, createInitialGameState, loadGameStateFromStorage, movePlayer, placeBomb, saveGameStateToStorage, tickGame } from "./engine";
+import { advanceToNextLevel, canMove, createInitialGameState, hasNextLevel, loadGameStateFromStorage, movePlayer, placeBomb, saveGameStateToStorage, tickGame, togglePause } from "./engine";
 
 describe("game engine", () => {
   beforeEach(() => {
@@ -49,6 +49,37 @@ describe("game engine", () => {
 
     expect(withBomb.bombs).toHaveLength(1);
     expect(withBomb.bombs[0]).toMatchObject({ x: 1, y: 1, timer: 3 });
+  });
+
+  it("limits simultaneously active bombs and allows placing again after an explosion", () => {
+    const state = createInitialGameState();
+
+    const withFirstBomb = placeBomb(state);
+    const withSecondBomb = placeBomb({
+      ...withFirstBomb,
+      player: { ...withFirstBomb.player, x: 2, y: 1 },
+    });
+    const blockedThirdBomb = placeBomb({
+      ...withSecondBomb,
+      player: { ...withSecondBomb.player, x: 3, y: 1 },
+    });
+
+    expect(withSecondBomb.bombs).toHaveLength(2);
+    expect(blockedThirdBomb.bombs).toHaveLength(2);
+
+    const afterExplosion = tickGame({
+      ...withSecondBomb,
+      enemies: withSecondBomb.enemies.map((enemy) => ({ ...enemy, alive: false })),
+      bombs: [
+        { x: 1, y: 1, timer: 0, range: 2 },
+        { x: 2, y: 1, timer: 3, range: 2 },
+      ],
+      player: { ...withSecondBomb.player, x: 3, y: 3 },
+    });
+    const withBombAgain = placeBomb(afterExplosion);
+
+    expect(withBombAgain.bombs).toHaveLength(2);
+    expect(withBombAgain.bombs.some((bomb) => bomb.x === 3 && bomb.y === 3)).toBe(true);
   });
 
   it("explodes bombs and clears breakable tiles after their timer expires", () => {
@@ -104,7 +135,7 @@ describe("game engine", () => {
     expect(exploded.enemies[0].y).toBe(3);
   });
 
-  it("kills the player when the explosion reaches them", () => {
+  it("decrements lives and ends the game immediately when the player is hit", () => {
     const state = createInitialGameState();
 
     const exploded = tickGame({
@@ -113,7 +144,51 @@ describe("game engine", () => {
       bombs: [{ x: 3, y: 3, timer: 0, range: 1 }],
     });
 
-    expect(exploded.player.lives).toBe(0);
+    expect(exploded.player.lives).toBe(2);
+    expect(exploded.status).toBe("lost");
+  });
+
+  it("moves enemies toward the player through walkable paths", () => {
+    const state = createInitialGameState();
+    const withSingleEnemy = {
+      ...state,
+      enemies: [{ x: 1, y: 3, alive: true, trapped: false }],
+    };
+
+    const ticked = tickGame(withSingleEnemy);
+
+    expect(ticked.enemies[0].x).toBe(1);
+    expect(ticked.enemies[0].y).toBe(2);
+  });
+
+  it("supports pause and freezes simulation while paused", () => {
+    const state = createInitialGameState();
+    const paused = togglePause(state);
+    const afterTick = tickGame(paused);
+    const resumed = togglePause(paused);
+
+    expect(paused.status).toBe("paused");
+    expect(afterTick).toEqual(paused);
+    expect(resumed.status).toBe("playing");
+  });
+
+  it("advances from level 1 to level 2 while preserving score and player progress", () => {
+    const levelOne = {
+      ...createInitialGameState(0),
+      score: 120,
+      player: { x: 9, y: 9, lives: 2, speed: 2 },
+      status: "won" as const,
+    };
+
+    const next = advanceToNextLevel(levelOne);
+
+    expect(hasNextLevel(levelOne)).toBe(true);
+    expect(next.levelIndex).toBe(1);
+    expect(next.score).toBe(120);
+    expect(next.player.lives).toBe(2);
+    expect(next.player.speed).toBe(2);
+    expect(next.status).toBe("playing");
+    expect(next.bombs).toEqual([]);
   });
 
   it("opens the exit once all enemies are cleared and wins when the player reaches it", () => {

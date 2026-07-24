@@ -4,7 +4,60 @@ import stepSoundAsset from "./assets/sounds/FTSP_Ground_Mono_06.wav";
 import backgroundMusicAsset from "./assets/sounds/699689__chocofactory__8-bit-loop.mp3";
 import deathSoundAsset from "./assets/sounds/817288__nightdrawr__short-death-sound.mp3";
 import playerDeathSoundAsset from "./assets/sounds/523216__feed__death-scream.wav";
-import { clearGameStateFromStorage, createInitialGameState, loadGameStateFromStorage, movePlayer, placeBomb, saveGameStateToStorage, tickGame, toggleAudio } from "./game/engine";
+import { advanceToNextLevel, clearGameStateFromStorage, createInitialGameState, hasNextLevel, loadGameStateFromStorage, movePlayer, placeBomb, saveGameStateToStorage, tickGame, toggleAudio, togglePause } from "./game/engine";
+
+const DIRECTION_BY_KEY: Record<string, "up" | "down" | "left" | "right"> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+};
+
+function toCellKey(x: number, y: number): string {
+  return `${x},${y}`;
+}
+
+function resolveCellClass(params: {
+  isPlayer: boolean;
+  bombHere: boolean;
+  deadEnemyHere: boolean;
+  enemyHere: boolean;
+  blastHere: boolean;
+  isExitActive: boolean;
+  exitBlink: boolean;
+  powerUpHere: boolean;
+  baseCell: string;
+}): string {
+  if (params.isPlayer) {
+    return "cell player";
+  }
+  if (params.bombHere) {
+    return "cell bomb";
+  }
+  if (params.deadEnemyHere) {
+    return "cell dead";
+  }
+  if (params.enemyHere) {
+    return "cell enemy";
+  }
+  if (params.blastHere) {
+    return "cell blast";
+  }
+  if (params.isExitActive && params.exitBlink) {
+    return "cell exit";
+  }
+  if (params.powerUpHere) {
+    return "cell powerup";
+  }
+  return `cell ${params.baseCell}`;
+}
+
+function tryPlay(audio: HTMLAudioElement): void {
+  const playResult = audio.play();
+  if (typeof playResult?.catch === "function") {
+    void playResult.catch(() => undefined);
+  }
+}
 
 function App() {
   const [gameState, setGameState] = useState(() => loadGameStateFromStorage() ?? createInitialGameState());
@@ -19,17 +72,23 @@ function App() {
   const previousExplosionSignatureRef = useRef<string>("");
   const previousGameStateRef = useRef(gameState);
 
+  const resetTransientRefs = () => {
+    previousPlayerRef.current = null;
+    previousExplosionSignatureRef.current = "";
+  };
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      const direction = {
-        ArrowUp: "up",
-        ArrowDown: "down",
-        ArrowLeft: "left",
-        ArrowRight: "right",
-      }[event.key] as "up" | "down" | "left" | "right" | undefined;
+      const direction = DIRECTION_BY_KEY[event.key];
 
       if (!direction) {
-        if (event.key === " ") {
+        if (event.key.toLowerCase() === "p") {
+          event.preventDefault();
+          setGameState((current) => togglePause(current));
+          return;
+        }
+
+        if (event.key === " " || event.code === "Space") {
           event.preventDefault();
           setGameState((current) => placeBomb(current));
         }
@@ -104,7 +163,8 @@ function App() {
         window.clearTimeout(backgroundMusicFadeTimeoutRef.current);
       }
 
-      const targetVolume = enabled ? 0.12 : 0;
+      const shouldPlay = enabled && gameState.status !== "paused";
+      const targetVolume = shouldPlay ? 0.12 : 0;
       const startVolume = audio.volume;
       const startTime = window.performance.now();
       const duration = 400;
@@ -120,17 +180,14 @@ function App() {
           return;
         }
 
-        if (!enabled) {
+        if (!shouldPlay) {
           audio.pause();
           audio.currentTime = 0;
         }
       };
 
-      if (enabled) {
-        const playResult = audio.play();
-        if (playResult && typeof playResult.catch === "function") {
-          void playResult.catch(() => undefined);
-        }
+      if (shouldPlay) {
+        tryPlay(audio);
         audio.volume = 0.001;
       } else {
         audio.pause();
@@ -140,7 +197,7 @@ function App() {
     };
 
     fadeBackgroundMusic(gameState.audioEnabled);
-  }, [gameState.audioEnabled]);
+  }, [gameState.audioEnabled, gameState.status]);
 
   useEffect(() => {
     const playSound = (sound: HTMLAudioElement | null) => {
@@ -149,10 +206,7 @@ function App() {
       }
 
       sound.currentTime = 0;
-      const playResult = sound.play();
-      if (playResult && typeof playResult.catch === "function") {
-        void playResult.catch(() => undefined);
-      }
+      tryPlay(sound);
     };
 
     const playerPosition = { x: gameState.player.x, y: gameState.player.y };
@@ -191,6 +245,17 @@ function App() {
   }, [gameState.audioEnabled, gameState.enemies, gameState.explosions, gameState.player.lives, gameState.player.x, gameState.player.y]);
 
   const board = useMemo(() => gameState.board, [gameState.board]);
+  const aliveEnemies = useMemo(() => gameState.enemies.filter((enemy) => enemy.alive), [gameState.enemies]);
+  const bombSet = useMemo(() => new Set(gameState.bombs.map((bomb) => toCellKey(bomb.x, bomb.y))), [gameState.bombs]);
+  const enemySet = useMemo(() => new Set(aliveEnemies.map((enemy) => toCellKey(enemy.x, enemy.y))), [aliveEnemies]);
+  const deadEnemySet = useMemo(
+    () => new Set((gameState.deadEnemyRemains ?? []).map((enemy) => toCellKey(enemy.x, enemy.y))),
+    [gameState.deadEnemyRemains]
+  );
+  const blastSet = useMemo(() => new Set((gameState.explosions ?? []).map((blast) => toCellKey(blast.x, blast.y))), [gameState.explosions]);
+  const powerUpKey = gameState.powerUp ? toCellKey(gameState.powerUp.x, gameState.powerUp.y) : null;
+  const exitKey = gameState.exit ? toCellKey(gameState.exit.x, gameState.exit.y) : null;
+  const allEnemiesCleared = aliveEnemies.length === 0;
   const exitBlink = (Date.now() / 300) % 2 < 1;
 
   const handleMove = (direction: "up" | "down" | "left" | "right") => {
@@ -201,21 +266,33 @@ function App() {
     setGameState((current) => placeBomb(current));
   };
 
+  const handleTogglePause = () => {
+    setGameState((current) => togglePause(current));
+  };
+
   const handleResetRequest = () => {
     setShowResetOverlay(true);
   };
 
   const handleResetConfirm = () => {
+    const freshState = createInitialGameState(gameState.levelIndex);
     clearGameStateFromStorage();
-    previousPlayerRef.current = null;
-    previousExplosionSignatureRef.current = "";
-    previousGameStateRef.current = createInitialGameState();
-    setGameState(createInitialGameState());
+    resetTransientRefs();
+    previousGameStateRef.current = freshState;
+    setGameState(freshState);
     setShowResetOverlay(false);
   };
 
   const handleResetCancel = () => {
     setShowResetOverlay(false);
+  };
+
+  const handleWinAction = () => {
+    const nextState = hasNextLevel(gameState) ? advanceToNextLevel(gameState) : createInitialGameState();
+    clearGameStateFromStorage();
+    resetTransientRefs();
+    previousGameStateRef.current = nextState;
+    setGameState(nextState);
   };
 
   return (
@@ -224,12 +301,16 @@ function App() {
         <h1>Atomic Bomberman</h1>
         <p>React + Vite játékszkenner projekt indul.</p>
         <div className="hud">
+          <span>Level: {gameState.levelIndex + 1}</span>
           <span>Position: {gameState.player.x}, {gameState.player.y}</span>
           <span>Time: {gameState.timeLeft}s</span>
           <span>Score: {gameState.score}</span>
-          <span>Bombs: {gameState.bombs.length}</span>
+          <span>Bombs: {gameState.bombs.length}/{gameState.maxActiveBombs}</span>
           <span>Lives: {gameState.player.lives}</span>
           <span>Speed: {gameState.player.speed}</span>
+          <button type="button" onClick={handleTogglePause}>
+            {gameState.status === "paused" ? "Resume" : "Pause"}
+          </button>
           <button type="button" onClick={() => setGameState((current) => toggleAudio(current))}>
             Audio: {gameState.audioEnabled ? "On" : "Off"}
           </button>
@@ -238,17 +319,32 @@ function App() {
           </button>
           <span>Power-up: {gameState.powerUp?.type ?? "none"}</span>
         </div>
-        {gameState.status !== "playing" && (
+        {(gameState.status === "won" || gameState.status === "lost") && (
           <div className="overlay" role="status" aria-live="polite">
             <h2>{gameState.status === "won" ? "Győztél!" : "Vesztettél!"}</h2>
             <p>{gameState.status === "won" ? "Elérted a kijáratot." : "A bomba, egy szörny vagy az idő elvitt."}</p>
-            <button type="button" onClick={handleResetRequest}>
-              Új játék
+            {gameState.status === "won" ? (
+              <button type="button" onClick={handleWinAction}>
+                {hasNextLevel(gameState) ? "Következő szint" : "Új játék"}
+              </button>
+            ) : (
+              <button type="button" onClick={handleResetRequest}>
+                Újrapróbálás
+              </button>
+            )}
+          </div>
+        )}
+        {gameState.status === "paused" && (
+          <div className="overlay" role="status" aria-live="polite">
+            <h2>Szünet</h2>
+            <p>A játék megállítva. Nyomj P-t vagy Resume gombot a folytatáshoz.</p>
+            <button type="button" onClick={handleTogglePause}>
+              Folytatás
             </button>
           </div>
         )}
         {showResetOverlay && (
-          <div className="overlay" role="dialog" aria-modal="true" aria-label="Reset confirmation">
+          <dialog className="overlay" open aria-label="Reset confirmation">
             <h2>Újrakezdés?</h2>
             <p>A mentett állapot törlődik, és új játék kezdődik.</p>
             <div className="overlay-actions">
@@ -259,7 +355,7 @@ function App() {
                 Mégsem
               </button>
             </div>
-          </div>
+          </dialog>
         )}
         <div className="mobile-controls" aria-label="Mobile controls">
           <button type="button" className="control-button" onClick={() => handleMove("up")}>
@@ -283,29 +379,26 @@ function App() {
         <div className="board" role="grid" aria-label="Bomberman board">
           {board.map((row, y) =>
             row.map((cell, x) => {
+              const positionKey = toCellKey(x, y);
               const isPlayer = gameState.player.x === x && gameState.player.y === y;
-              const bombHere = gameState.bombs.some((bomb) => bomb.x === x && bomb.y === y);
-              const powerUpHere = gameState.powerUp?.x === x && gameState.powerUp?.y === y;
-              const enemyHere = gameState.enemies.some((enemy) => enemy.alive && enemy.x === x && enemy.y === y);
-              const deadEnemyHere = (gameState.deadEnemyRemains ?? []).some((enemy) => enemy.x === x && enemy.y === y);
-              const blastHere = (gameState.explosions ?? []).some((blast) => blast.x === x && blast.y === y);
-              const exitHere = gameState.exit?.x === x && gameState.exit?.y === y;
-              const isExitActive = exitHere && gameState.status === "playing" && gameState.enemies.every((enemy) => !enemy.alive);
-              const cellClass = isPlayer
-                ? "cell player"
-                : bombHere
-                  ? "cell bomb"
-                  : deadEnemyHere
-                    ? "cell dead"
-                    : enemyHere
-                      ? "cell enemy"
-                      : blastHere
-                        ? "cell blast"
-                        : isExitActive && exitBlink
-                          ? "cell exit"
-                          : powerUpHere
-                            ? "cell powerup"
-                            : `cell ${cell}`;
+              const bombHere = bombSet.has(positionKey);
+              const powerUpHere = powerUpKey === positionKey;
+              const enemyHere = enemySet.has(positionKey);
+              const deadEnemyHere = deadEnemySet.has(positionKey);
+              const blastHere = blastSet.has(positionKey);
+              const exitHere = exitKey === positionKey;
+              const isExitActive = exitHere && gameState.status === "playing" && allEnemiesCleared;
+              const cellClass = resolveCellClass({
+                isPlayer,
+                bombHere,
+                deadEnemyHere,
+                enemyHere,
+                blastHere,
+                isExitActive,
+                exitBlink,
+                powerUpHere,
+                baseCell: cell,
+              });
 
               return <div key={`${x}-${y}`} className={cellClass} aria-label={`cell-${x}-${y}`} />;
             })
