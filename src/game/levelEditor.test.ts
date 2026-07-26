@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLayoutFromGrid, normalizeEditorLevel, parseLevelsConfig, serializeLevelsConfigToJson, validateLevel, type EditorCell, type EditorLevelDraft, type LevelConfigLike } from "./levelEditor";
+import { buildLayoutFromGrid, normalizeEditorLevel, parseLevelsConfig, serializeLevelsConfigToJson, validateLevel, type EditorCell, type EditorLevelDraft, type LevelConfigLike } from "@game/levelEditor";
 
 describe("level editor helpers", () => {
   it("builds a layout string array from a grid", () => {

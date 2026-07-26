@@ -19,9 +19,9 @@ export interface ExplosionCell {
   y: number;
 }
 
-import levelsConfig from "../config/levels.json";
-import type { PowerUpState } from "./powerups";
-import { createEnemy, type EnemyState } from "./enemies";
+import levelsConfig from "@config/levels.json";
+import type { PowerUpState } from "@game/powerups";
+import { createEnemy, type EnemyState } from "@game/enemies";
 
 export type GameStatus = "playing" | "paused" | "won" | "lost";
 
