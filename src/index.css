@@ -119,12 +119,12 @@ main {
 
 .cell.player {
   position: relative;
+  overflow: hidden;
   &::after {
     content: "";
     position: absolute;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
+    inset: 0;
+    border-radius: 55% 55% 70% 70%;
     background: #4ade80;
     box-shadow: 0 0 4px #22c55e;
   }
@@ -141,7 +141,23 @@ main {
   background: #2f2f2f;
   &::before {
     content: "💣";
-    scale: 1.6;
+    scale: 1.45;
+    transform-origin: center;
+    animation: bomb-pulse 0.7s ease-in-out infinite;
+  }
+}
+
+@keyframes bomb-pulse {
+  0% {
+    scale: 1.35;
+  }
+
+  50% {
+    scale: 1.62;
+  }
+
+  100% {
+    scale: 1.35;
   }
 }
 
@@ -158,23 +174,186 @@ main {
 
 .cell.enemy {
   position: relative;
+  overflow: hidden;
   &::after {
     content: "";
     position: absolute;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
+    inset: 0;
+    border-radius: 55% 55% 70% 70%;
     background: #ef4444;
+    box-shadow: 0 0 4px #b91c1c;
+  }
+}
+
+.cell.enemy::after,
+.cell-editor.enemy::after {
+  transform-origin: center 72%;
+  animation: enemy-pulse 1.35s ease-in-out infinite;
+}
+
+.cell.player::before,
+.cell.enemy::before,
+.cell-editor.player::before,
+.cell-editor.enemy::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 9px;
+  width: 16px;
+  height: 9px;
+  border-radius: 10px;
+  z-index: 1;
+  transform-origin: center 45%;
+  animation: blink 4.6s infinite;
+  background:
+    radial-gradient(circle at 5px 4px, #fff 0 3px, transparent 3.2px),
+    radial-gradient(circle at 11px 4px, #fff 0 3px, transparent 3.2px),
+    radial-gradient(circle at 5px 4px, #101010 0 1.2px, transparent 1.3px),
+    radial-gradient(circle at 11px 4px, #101010 0 1.2px, transparent 1.3px);
+}
+
+.cell.enemy::before,
+.cell-editor.enemy::before {
+  animation-delay: 0.9s;
+}
+
+@keyframes blink {
+  0%,
+  45%,
+  49%,
+  86%,
+  90%,
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+
+  47%,
+  88% {
+    transform: scaleY(0.12);
+    opacity: 0.9;
+  }
+}
+
+@keyframes enemy-pulse {
+  0% {
+    transform: scale(0.96);
+    background: radial-gradient(circle at 50% 38%, #ff7676 0%, #ef4444 58%, #9f1f1f 100%);
+    box-shadow: 0 0 4px #b91c1c;
+  }
+
+  50% {
+    transform: scale(1.04);
+    background: radial-gradient(circle at 50% 38%, #dc3a3a 0%, #b91c1c 58%, #6f1111 100%);
+    box-shadow: 0 0 3px #7f1d1d;
+  }
+
+  100% {
+    transform: scale(0.96);
+    background: radial-gradient(circle at 50% 38%, #ff7676 0%, #ef4444 58%, #9f1f1f 100%);
     box-shadow: 0 0 4px #b91c1c;
   }
 }
 
 /* --- Dead cell --- */
 
+/*
+  Dead style toggle:
+  1) Ghost (default): keep the active .cell.dead rules below.
+  2) Skull: comment out the active .cell.dead/.cell.dead::before/.cell.dead::after rules,
+     then uncomment the skull block below.
+*/
+
 .cell.dead {
-  background: #000;
-  box-shadow: inset 0 0 1px #000;
+  position: relative;
+  overflow: hidden;
+  background: #1a1a1a;
+  box-shadow: inset 0 0 1px #00000088;
+  animation: dead-fade 3s linear forwards;
 }
+
+.cell.dead::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: 60% 60% 38% 38%;
+  background:
+    radial-gradient(circle at 20% 88%, transparent 0 2px, #f5f5f5 2.2px),
+    radial-gradient(circle at 50% 92%, transparent 0 2.2px, #f5f5f5 2.4px),
+    radial-gradient(circle at 80% 88%, transparent 0 2px, #f5f5f5 2.2px),
+    linear-gradient(to bottom, #ffffff 0%, #f3f4f6 68%, #e5e7eb 100%);
+  box-shadow: 0 0 5px #ffffff66;
+}
+
+.cell.dead::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 9px;
+  width: 12px;
+  height: 6px;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 3px 3px, #111 0 2px, transparent 3.2px),
+    radial-gradient(circle at 9px 3px, #111 0 2px, transparent 3.2px)    
+}
+
+@keyframes dead-fade {
+  0% {
+    opacity: 0.7;
+  }
+
+  65% {
+    opacity: 0.42;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* --- Dead cell (Skull variant) ---
+.cell.dead {
+  position: relative;
+  overflow: hidden;
+  background: #161616;
+  box-shadow: inset 0 0 1px #00000088;
+  animation: dead-fade 3s linear forwards;
+}
+
+.cell.dead::after {
+  content: "";
+  position: absolute;
+  inset: 2px 3px 4px;
+  border-radius: 55% 55% 44% 44%;
+  background:
+    radial-gradient(circle at 30% 38%, #0f0f0f 0 3px, transparent 3.2px),
+    radial-gradient(circle at 70% 38%, #0f0f0f 0 3px, transparent 3.2px),
+    radial-gradient(circle at 50% 58%, #101010 0 2.1px, transparent 2.3px),
+    linear-gradient(to bottom, transparent 0 71%, #d8dadd 71% 100%),
+    linear-gradient(to bottom, #ffffff 0%, #f2f4f7 62%, #dcdfe4 100%);
+  box-shadow: 0 0 4px #ffffff55;
+}
+
+.cell.dead::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  bottom: 5px;
+  width: 10px;
+  height: 4px;
+  z-index: 1;
+  background:
+    linear-gradient(to right,
+      #0f0f0f 0 1px,
+      transparent 1px 3px,
+      #0f0f0f 3px 4px,
+      transparent 4px 6px,
+      #0f0f0f 6px 7px,
+      transparent 7px 9px,
+      #0f0f0f 9px 10px);
+}
+*/
 
 /* --- Blast --- */
 
@@ -256,10 +435,11 @@ main {
 .editor-board {
   display: grid;
   grid-template-columns: repeat(11, 28px);
-  gap: 2px;
-  padding: 8px;
-  background: #1f1f1f;
-  border-radius: 8px;
+  gap: 1px;
+  padding: 0;
+  background: #1a1a1a;
+  border-radius: 10px;
+  box-shadow: 0 0 2px #000;
   width: fit-content;
 }
 
@@ -267,10 +447,10 @@ main {
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 1px;
   padding: 0;
   background: #2f2f2f;
-  box-shadow: inset 0 0 4px #00000088;
+  box-shadow: inset 0 0 1px #00000088;
 }
 
 .cell-editor.wall {
@@ -296,37 +476,41 @@ main {
 
 .cell-editor.player {
   position: relative;
+  overflow: hidden;
   &::after {
     content: "";
     left: 0;
     top: 0;
     position: absolute;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
+    inset: 0;
+    border-radius: 55% 55% 70% 70%;
     background: #4ade80;
     box-shadow: 0 0 4px #22c55e;
   }
 }
 
+.cell.exit,
 .cell-editor.exit {
   background: radial-gradient(circle, #a5f3fc, #38bdf8);
+  box-shadow: 0 0 14px #38bdf8, inset 0 0 4px #ffffffaa;
 }
 
+.cell.powerup,
 .cell-editor.powerup {
-  background: radial-gradient(circle, #fef08a, #eab308);
+  background: radial-gradient(circle, #7dd3fc, #0ea5e9);
+  box-shadow: 0 0 5px #7dd3fc;
 }
 
 .cell-editor.enemy {
-    position: relative;
+  position: relative;
+  overflow: hidden;
   &::after {
     top: 0;
     left: 0;
     content: "";
     position: absolute;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
+    inset: 0;
+    border-radius: 55% 55% 70% 70%;
     background: #ef4444;
     box-shadow: 0 0 4px #b91c1c;
   }
