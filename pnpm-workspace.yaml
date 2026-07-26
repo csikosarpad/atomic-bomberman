@@ -2,5 +2,5 @@ packages:
   - "."
 
 allowBuilds:
-  '@swc/core': false
-  esbuild: false
+  '@swc/core': true
+  esbuild: true
