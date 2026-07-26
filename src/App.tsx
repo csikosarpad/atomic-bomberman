@@ -2,12 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AdminView } from "@app/components/AdminView";
 import { GameView } from "@app/components/GameView";
 import { toCellKey } from "@app/board";
-import { ACTION_LABELS, formatKeyCode, loadControlBindings, saveControlBindings, toDirectionByCode, type ControlAction, type ControlBindings } from "@app/controls";
+import { ACTION_LABELS, formatKeyCode, loadControlBindings, normalizeControlBindings, saveControlBindings, toDirectionByCode, type ControlAction, type ControlBindings } from "@app/controls";
+import { deleteLevel as deleteLevelApi, listLevels, saveLevel } from "@/api/levels";
+import { getSettings, saveSettings } from "@/api/settings";
 import { useGameAudio } from "@app/hooks/useGameAudio";
 import { advanceToNextLevel, clearGameStateFromStorage, createInitialGameState, getAvailableLevels, hasNextLevel, loadGameStateFromStorage, movePlayer, placeBomb, saveCustomLevelsToStorage, saveGameStateToStorage, saveLevelsConfigToStorage, tickGame, toggleAudio, togglePause } from "@game/engine";
 import { buildLayoutFromGrid, createInitialEditorLevel, normalizeEditorLevel, parseLevelsConfig, serializeLevelToJson, serializeLevelsConfigToJson, validateLevel, type EditorLevelDraft } from "@game/levelEditor";
 
 type EditorTool = "wall" | "breakable" | "empty" | "player" | "exit" | "powerup" | "enemy";
+const CONTROL_SETTINGS_KEY = "controls.default";
 
 function isEditableEventTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -19,6 +22,32 @@ function isEditableEventTarget(target: EventTarget | null): boolean {
   }
 
   return target.isContentEditable;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function toEditorLevelFromApiItem(item: unknown): EditorLevelDraft | null {
+  if (!isRecord(item)) {
+    return null;
+  }
+
+  const levelKey = typeof item.level_key === "string" ? item.level_key.trim() : "";
+  if (!levelKey) {
+    return null;
+  }
+
+  const payload = isRecord(item.payload_json) ? item.payload_json : {};
+  const payloadLayout = Array.isArray(payload.layout) ? payload.layout.filter((row): row is string => typeof row === "string") : undefined;
+
+  return normalizeEditorLevel({
+    ...(payload as Partial<EditorLevelDraft>),
+    id: levelKey,
+    name: typeof item.name === "string" && item.name.trim() ? item.name : typeof payload.name === "string" ? payload.name : levelKey,
+    path: typeof item.path === "string" && item.path.trim() ? item.path : typeof payload.path === "string" ? payload.path : `${levelKey}.json`,
+    layout: payloadLayout,
+  });
 }
 
 function App() {
@@ -61,6 +90,89 @@ function App() {
   useEffect(() => {
     saveControlBindings(controlBindings);
   }, [controlBindings]);
+
+  useEffect(() => {
+    let isDisposed = false;
+
+    const loadRuntimeLevelsConfig = async () => {
+      try {
+        const response = await fetch("./config/levels.json", { cache: "no-store" });
+        if (!response.ok || isDisposed) {
+          return;
+        }
+
+        const payload = await response.text();
+        const parsed = parseLevelsConfig(payload);
+        const localLevels = parsed.levels.map((level) => normalizeEditorLevel(level));
+        if (localLevels.length === 0 || isDisposed) {
+          return;
+        }
+
+        persistEditorLevels(localLevels);
+        saveLevelsConfigToStorage(localLevels);
+        setSelectedLevelId((currentId) => {
+          if (localLevels.some((level) => level.id === currentId)) {
+            return currentId;
+          }
+
+          return localLevels[0].id;
+        });
+        setEditorLevel((currentLevel) => {
+          const selected = localLevels.find((level) => level.id === currentLevel.id);
+          return selected ?? localLevels[0];
+        });
+      } catch {
+        // Local runtime config is optional; keep bundled/storage levels on failure.
+      }
+    };
+
+    const syncOnlineLevels = async () => {
+      let response;
+      try {
+        response = await listLevels();
+      } catch {
+        return;
+      }
+
+      if (!response.ok) {
+        return;
+      }
+
+      const items: unknown[] = Array.isArray(response.items) ? response.items : [];
+      const onlineLevels = items.map(toEditorLevelFromApiItem).filter((level): level is EditorLevelDraft => level !== null);
+      if (onlineLevels.length === 0 || isDisposed) {
+        return;
+      }
+
+      persistEditorLevels(onlineLevels);
+      saveLevelsConfigToStorage(onlineLevels);
+      setSelectedLevelId((currentId) => {
+        if (onlineLevels.some((level) => level.id === currentId)) {
+          return currentId;
+        }
+
+        return onlineLevels[0].id;
+      });
+      setEditorLevel((currentLevel) => {
+        const selected = onlineLevels.find((level) => level.id === currentLevel.id);
+        return selected ?? onlineLevels[0];
+      });
+
+      setGameState((currentState) => {
+        if (currentState.status === "playing" && currentState.score === 0 && currentState.bombs.length === 0) {
+          return createInitialGameState(currentState.levelIndex);
+        }
+
+        return currentState;
+      });
+    };
+
+    void loadRuntimeLevelsConfig().then(syncOnlineLevels);
+
+    return () => {
+      isDisposed = true;
+    };
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -316,6 +428,25 @@ function App() {
     setEditorMessage("Konfiguráció exportálva. A fájl felülírható a projekt config állományával.");
   };
 
+  const handleExportOnlineLevelsConfig = async () => {
+    const response = await listLevels();
+    if (!response.ok) {
+      setEditorMessage(response.error ?? response.message ?? "Nem sikerült online pályákat exportálni.");
+      return;
+    }
+
+    const items: unknown[] = Array.isArray(response.items) ? response.items : [];
+    const onlineLevels = items.map(toEditorLevelFromApiItem).filter((level): level is EditorLevelDraft => level !== null);
+    if (onlineLevels.length === 0) {
+      setEditorMessage("Nincs exportálható online pálya.");
+      return;
+    }
+
+    const payload = serializeLevelsConfigToJson(onlineLevels);
+    await saveConfigFile(payload, "levels.json");
+    setEditorMessage(`Online konfiguráció exportálva (${onlineLevels.length} pálya).`);
+  };
+
   const handleImportLevel = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) {
@@ -393,6 +524,116 @@ function App() {
     setControlMessage(`${name} kiosztás alkalmazva.`);
   };
 
+  const handleSaveLevelOnline = async () => {
+    const normalizedLevel = normalizeEditorLevel(editorLevel);
+    const issues = validateLevel(normalizedLevel);
+    if (issues.length > 0) {
+      setEditorMessage(issues.join(" \n"));
+      return;
+    }
+
+    const response = await saveLevel({
+      level_key: normalizedLevel.id,
+      name: normalizedLevel.name,
+      path: normalizedLevel.path,
+      payload_json: normalizedLevel,
+    });
+
+    if (!response.ok) {
+      setEditorMessage(response.error ?? response.message ?? "Nem sikerült az online mentés.");
+      return;
+    }
+
+    const savedLevel = toEditorLevelFromApiItem(response.item) ?? normalizedLevel;
+    const nextLevels = [...editorLevels.filter((level) => level.id !== savedLevel.id), savedLevel];
+    persistEditorLevels(nextLevels);
+    saveLevelsConfigToStorage(nextLevels);
+    setEditorLevel(savedLevel);
+    setSelectedLevelId(savedLevel.id);
+    setEditorMessage(response.message ?? "Online mentés sikeres.");
+  };
+
+  const handleLoadLevelsOnline = async () => {
+    const response = await listLevels();
+    if (!response.ok) {
+      setEditorMessage(response.error ?? response.message ?? "Nem sikerült betölteni az online pályákat.");
+      return;
+    }
+
+    const items: unknown[] = Array.isArray(response.items) ? response.items : [];
+    const onlineLevels = items.map(toEditorLevelFromApiItem).filter((level): level is EditorLevelDraft => level !== null);
+
+    if (onlineLevels.length === 0) {
+      setEditorMessage("Online pálya nem található, maradt a lokális lista.");
+      return;
+    }
+
+    persistEditorLevels(onlineLevels);
+    saveLevelsConfigToStorage(onlineLevels);
+    setEditorLevel(onlineLevels[0]);
+    setSelectedLevelId(onlineLevels[0].id);
+    setEditorMessage(`Online pályák betöltve (${onlineLevels.length}).`);
+  };
+
+  const handleDeleteLevelOnline = async () => {
+    const levelId = editorLevel.id.trim();
+    if (!levelId) {
+      setEditorMessage("Az online törléshez érvényes pálya ID szükséges.");
+      return;
+    }
+
+    const response = await deleteLevelApi(levelId);
+    if (!response.ok) {
+      setEditorMessage(response.error ?? response.message ?? "Nem sikerült törölni az online pályát.");
+      return;
+    }
+
+    const nextLevels = editorLevels.filter((level) => level.id !== levelId);
+    if (nextLevels.length === 0) {
+      const fallback = createInitialEditorLevel();
+      persistEditorLevels([fallback]);
+      saveLevelsConfigToStorage([fallback]);
+      setEditorLevel(fallback);
+      setSelectedLevelId(fallback.id);
+      setEditorMessage("Online pálya törölve. Új alappálya létrehozva.");
+      return;
+    }
+
+    persistEditorLevels(nextLevels);
+    saveLevelsConfigToStorage(nextLevels);
+    setEditorLevel(nextLevels[0]);
+    setSelectedLevelId(nextLevels[0].id);
+    setEditorMessage(response.message ?? "Online pálya törölve.");
+  };
+
+  const handleSaveControlsOnline = async () => {
+    const response = await saveSettings({
+      settings_key: CONTROL_SETTINGS_KEY,
+      payload_json: controlBindings,
+    });
+
+    if (!response.ok) {
+      setControlMessage(response.error ?? response.message ?? "Nem sikerült online menteni a vezérlést.");
+      return;
+    }
+
+    setControlMessage(response.message ?? "Vezérlés online mentve.");
+  };
+
+  const handleLoadControlsOnline = async () => {
+    const response = await getSettings(CONTROL_SETTINGS_KEY);
+    if (!response.ok) {
+      setControlMessage(response.error ?? response.message ?? "Nem sikerült betölteni az online vezérlést.");
+      return;
+    }
+
+    const payload = isRecord(response.item) && isRecord(response.item.payload_json) ? response.item.payload_json : {};
+    const nextBindings = normalizeControlBindings(payload as Partial<ControlBindings>);
+    setControlBindings(nextBindings);
+    setPendingControlAction(null);
+    setControlMessage(response.message ?? "Vezérlés online betöltve.");
+  };
+
   return (
     <div className="app-shell">
       <main>
@@ -464,13 +705,19 @@ function App() {
             onEditorCellPointerUp={handleEditorCellPointerUp}
             onExportLevel={handleExportLevel}
             onExportLevelsConfig={handleExportLevelsConfig}
+            onExportOnlineLevelsConfig={handleExportOnlineLevelsConfig}
             onImportLevel={handleImportLevel}
             onImportLevelsConfig={handleImportLevelsConfig}
+            onSaveLevelOnline={handleSaveLevelOnline}
+            onLoadLevelsOnline={handleLoadLevelsOnline}
+            onDeleteLevelOnline={handleDeleteLevelOnline}
             controlBindings={controlBindings}
             pendingControlAction={pendingControlAction}
             controlMessage={controlMessage}
             onBeginKeyCapture={beginKeyCapture}
             onApplyPreset={applyPreset}
+            onSaveControlsOnline={handleSaveControlsOnline}
+            onLoadControlsOnline={handleLoadControlsOnline}
           />
         ) : (
           <GameView

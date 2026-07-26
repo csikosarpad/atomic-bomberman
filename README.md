@@ -57,6 +57,8 @@ Az online mentés célja, hogy a frontend és backend minél jobban el legyen v�
 - Frontend (React/Vite): csak HTTP hívásokat végez, adatbázist közvetlenül nem ér el.
 - Backend (Apache + PHP): API endpointokat biztosít, validál és adatbázisba ment.
 - Adatbázis (MariaDB): pályák és beállítások tartós tárolása.
+- A dedikált `delawerh_atomicbomb` adatbázisban a Bomberman táblák `atbomb_` prefixet használnak.
+- A deployolható backend anyagok külön a [backend/](backend/) mappában vannak.
 
 ### Javasolt API rétegek
 
@@ -82,13 +84,46 @@ Az online mentés célja, hogy a frontend és backend minél jobban el legyen v�
 - Backend oldalon történik a validáció, jogosultság ellenőrzés és SQL művelet.
 - Konfiguráció külön env változókon keresztül történjen:
 	- frontend: `VITE_API_BASE_URL`
-	- backend: DB host/user/password/schema
+	- backend: DB host/user/password/schema + `table_prefix`
+
+### Env váltás local és production között
+
+Frontend oldalon a Vite automatikusan betölti a különböző `.env` fájlokat.
+
+- Local fejlesztéshez: `.env.local` vagy `.env.development`
+- Production buildhez: `.env.production`
+
+Példák:
+
+- local backend: `VITE_API_BASE_URL=http://localhost:8000`
+- production backend: `VITE_API_BASE_URL=https://delawer.hu/atomic-bomberman`
+
+Az API kliens a `src/api/*` rétegen keresztül olvassa ezt az értéket, így a frontend kód nem tartalmaz környezetfüggő URL-t.
+
+### CORS
+
+A PHP backend a bejövő `Origin` alapján engedélyezi a CORS kéréseket.
+
+- engedélyezett origin: `https://delawer.hu`
+- local origin példák: `http://localhost:4173`, `http://localhost:5173`
+- a preflight `OPTIONS` kérésekre a backend 204-es választ ad
+- cookie/session alapú auth esetén `Access-Control-Allow-Credentials: true` is bekapcsolható
 
 ### Bevezetési fázisok
 
 1. Online pályamentés az admin felületről (save/list/get/delete) local fallback mellett.
 2. Beállítások (pl. keybind) online mentése és visszatöltése.
 3. Auth + jogosultsági modell és opcionális verziózás.
+
+### Hol találod a backend csomagot
+
+- [backend/](backend/) - deployolható PHP API, SQL séma és Windowsos helyi futtatási jegyzetek
+- [backend/README.md](backend/README.md) - összefoglaló
+- [backend/sql/001_init.sql](backend/sql/001_init.sql) - adatbázis séma
+- [backend/deploy/DEPLOY.md](backend/deploy/DEPLOY.md) - szerverre feltöltési jegyzetek
+- [backend/deploy/README.local-windows.md](backend/deploy/README.local-windows.md) - Windows helyi setup
+- [.env.example](.env.example) - local API base URL minta
+- [.env.production.example](.env.production.example) - production API base URL minta
 
 ---
 

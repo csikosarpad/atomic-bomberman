@@ -24,6 +24,10 @@ interface AdminViewProps {
   onEditorCellPointerUp: (event: PointerEvent<HTMLButtonElement>) => void;
   onExportLevel: () => void;
   onExportLevelsConfig: () => void;
+  onExportOnlineLevelsConfig: () => void;
+  onSaveLevelOnline: () => void;
+  onLoadLevelsOnline: () => void;
+  onDeleteLevelOnline: () => void;
   onImportLevel: (event: ChangeEvent<HTMLInputElement>) => void;
   onImportLevelsConfig: (event: ChangeEvent<HTMLInputElement>) => void;
   controlBindings: ControlBindings;
@@ -31,6 +35,8 @@ interface AdminViewProps {
   controlMessage: string;
   onBeginKeyCapture: (action: ControlAction) => void;
   onApplyPreset: (preset: ControlBindings, name: string) => void;
+  onSaveControlsOnline: () => void;
+  onLoadControlsOnline: () => void;
 }
 
 export function AdminView({
@@ -53,6 +59,10 @@ export function AdminView({
   onEditorCellPointerUp,
   onExportLevel,
   onExportLevelsConfig,
+  onExportOnlineLevelsConfig,
+  onSaveLevelOnline,
+  onLoadLevelsOnline,
+  onDeleteLevelOnline,
   onImportLevel,
   onImportLevelsConfig,
   controlBindings,
@@ -60,6 +70,8 @@ export function AdminView({
   controlMessage,
   onBeginKeyCapture,
   onApplyPreset,
+  onSaveControlsOnline,
+  onLoadControlsOnline,
 }: AdminViewProps) {
   return (
     <section className="editor-panel" aria-label="Level editor">
@@ -74,6 +86,12 @@ export function AdminView({
           </button>
           <button type="button" onClick={() => onApplyPreset(WASD_CONTROL_BINDINGS, "WASD")}>
             WASD preset
+          </button>
+          <button type="button" onClick={onSaveControlsOnline}>
+            Vezérlés mentése online
+          </button>
+          <button type="button" onClick={onLoadControlsOnline}>
+            Vezérlés betöltése online
           </button>
         </div>
         <div className="controls-grid">
@@ -184,11 +202,25 @@ export function AdminView({
         )}
       </div>
       <div className="editor-actions">
+        <button type="button" onClick={onSaveLevelOnline}>
+          Pálya mentése online
+        </button>
+        <button type="button" onClick={onLoadLevelsOnline}>
+          Pályák betöltése online
+        </button>
+        <button type="button" onClick={onDeleteLevelOnline}>
+          Pálya törlése online
+        </button>
+      </div>
+      <div className="editor-actions">
         <button type="button" onClick={onExportLevel}>
           Szint export
         </button>
         <button type="button" onClick={onExportLevelsConfig}>
           Config export
+        </button>
+        <button type="button" onClick={onExportOnlineLevelsConfig}>
+          Online config export
         </button>
         <label className="upload-button">
           Szint import
