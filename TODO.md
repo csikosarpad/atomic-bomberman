@@ -36,6 +36,18 @@
 - [ ] Játékmenet újratöltése és folytatása mentett állással
 - [ ] Későbbi online mentés / adatbázis tervezése
 
+## Online mentés (API, szeparált frontend/backend)
+- [ ] Backend API alap létrehozása (`/api`) Apache + PHP környezetben
+- [ ] MariaDB tábla létrehozása pálya mentésekhez (`levels`)
+- [ ] MariaDB tábla létrehozása beállítás mentésekhez (`settings`)
+- [ ] API endpointok: mentés/listázás/betöltés/törlés (`POST/GET/DELETE`)
+- [ ] Szerver oldali validáció: layout, kötelező mezők, payload méret limit
+- [ ] Frontend oldali API kliens réteg bevezetése (`src/api/*`), engine/UI-tól elkülönítve
+- [ ] Admin felület bekötése online mentésre (save/load) local fallback mellett
+- [ ] Konfigurálható vezérlés (keybind) online mentése és visszatöltése
+- [ ] Egyszerű authentikáció az admin API-hoz (session/token alap)
+- [ ] Backend és frontend env-különválasztás (`VITE_API_BASE_URL`, szerver oldali DB config)
+
 ## Későbbi bővítések
 - [ ] Többjátékos helyi mód (2 játékos billentyűzettel)
 - [ ] Online többjátékos mód tervezése / megvalósítása
