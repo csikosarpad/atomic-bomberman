@@ -10,6 +10,7 @@
 - [x] Fix pálya létrehozása (minimum 10x14)
 - [x] Játékmező renderelése React komponensekkel
 - [x] Játékos mozgás billentyűzettel
+- [x] Konfigurálható billentyűzet kiosztás (irányok + bomba, nyilak/WASD)
 - [x] Bombák elhelyezése és robbanás logika
 - [x] Falak, ütközések és törhető blokkok kezelése
 - [x] Játékidő visszaszámlálás és pontszám kijelzése
@@ -38,11 +39,30 @@
 ## Későbbi bővítések
 - [ ] Többjátékos helyi mód (2 játékos billentyűzettel)
 - [ ] Online többjátékos mód tervezése / megvalósítása
-- [ ] Pályaszerkesztő fejlesztése
-- [ ] Admin felület a pályák és beállítások kezeléséhez
-- [ ] Mobilbarát vezérlés, érintés kezelése
+- [x] Pályaszerkesztő felület tervezése és MVP megvalósítása
+  - [x] Szerkeszthető 2D rács (cellák: üres, fal, törhető)
+  - [x] Játékos, kijárat, power-up és ellenség pozíciók szerkesztése
+  - [x] JSON export/import a jelenlegi levels.json formátumhoz
+  - [x] Validáció: layout méret, egyértelmű kezdő pozíció, kijárat és ellenségek
+  - [x] Custom pályák futásidőben történő elérhetővé tétele a játékban
+- [x] Admin felület a pályák és beállítások kezeléséhez
+- [x] Mobilbarát vezérlés, érintés kezelése
+- [ ] Kontroller/gamepad (konzolos irányítás) támogatás megvalósíthatósági prototípus
 
 ## Megjegyzések
 - Ehhez a projekthez érdemes külön `src/config` könyvtárat használni a pályák és beállítások tárolására.
+- A pályaszerkesztő a jelenlegi `LevelConfig` modellre épüljön, hogy az engine és a jelenlegi JSON formátum közvetlenül kompatibilis maradjon.
 - A hangokhoz egyszerű toggle gombokat kell biztosítani a HUD-on.
 - A `localStorage` kulcsokat verziózható formában érdemes definiálni.
+
+## Következő prioritás
+- [x] A pályaszerkesztőből exportált JSON közvetlenül betölthető legyen a játékba a jelenlegi pályakiválasztási logika mellett.
+- [x] Több pálya kezelése a szerkesztőben (lista, kiválasztás, új pálya, törlés).
+- [x] Drag-and-drop szerkesztés a rácson gyorsabb módosításhoz.
+- [x] A pályák mentése közvetlenül a projekt `src/config/levels.json` fájlába (vagy egy dedikált config állományba).
+- [x] Mappa-alapú pályastruktúra támogatása (pl. `field_1/level_1.json`, `field_2/level_1.json`).
+
+## Ellenőrzési irányelv a módosítások során
+- [ ] Minden új funkcióhoz ellenőrizni kell a játéklogika kompatibilitását a meglévő engine-ral.
+- [ ] Minden projekt szintű változtatás után frissíteni kell a TODO-t és a README-t, ha a funkcionalitás vagy az architektúra megváltozik.
+- [ ] A fő cél továbbra is: a pályaszerkesztő legyen egyszerűen használható, de ne rontsa el a játékmotor stabilitását.

@@ -19,7 +19,10 @@ Ez a projekt egy klasszikus Atomic Bomberman játék React + Vite környezetben.
 - kijárat mező, amely csak akkor aktív, ha minden szörny megsemmisült
 - győzelem / vereség állapotok: lejárt idő, bomba, szörny vagy kijárat elérése
 - zene, hanghatások, ki-/bekapcsolható audio, reset gomb megerősítéssel
-- billentyűzet támogatás és egyszerű restart funkció
+- konfigurálható billentyűzet támogatás (nyilak vagy WASD), mobilbarát érintéses vezérlés és egyszerű restart funkció
+- külön Admin felület: pályák és alapbeállítások kezelése, JSON export/import
+- adminból kezelt custom pályák futásidőben is elérhetőek a játékban
+- adminban állítható irányítás: fel/le/bal/jobb, bomba és szünet billentyű
 
 ## Fejlesztési irányok
 
@@ -29,17 +32,20 @@ Ez a projekt egy klasszikus Atomic Bomberman játék React + Vite környezetben.
 4. Játéklogika: mozgás, bombák, robbanások, ütközések
 5. Idő és pontszám kijelzés
 6. Robbanás hatótávolság és robbanásjelzés, egyszerű ellenségek és csapdák
-6. Játékállás mentése lokalStorage-ba
-7. Több pálya és konfigurációs fájl támogatása
-8. Játékos skin és hangbeállítások
-9. Többjátékos / online mód tervezése és megvalósítása
-10. Többszörös nyelv / lokalizáció bevezetése
-11. Adminfelület / pályaszerkesztő fejlesztése
+7. Játékállás mentése lokalStorage-ba
+8. Több pálya és konfigurációs fájl támogatása
+9. Pályaszerkesztő MVP és custom szintkezelés
+10. Játékos skin és hangbeállítások
+11. Többjátékos / online mód tervezése és megvalósítása
+12. Többszörös nyelv / lokalizáció bevezetése
+13. Adminfelület / bővített pályakezelés
+14. Mobilbarát vezérlés finomhangolása
 
 ## Jegyzetek
 
 - A későbbi online verzióhoz szükség lesz backendre és adott esetben websockets-re.
-- A pontos pálya- és játékmód konfigurációkat érdemes JSON formátumban tárolni.
+- A pontos pálya- és játékmód konfigurációkat JSON formátumban tároljuk.
+- A pálya- és beállításkezelés külön Admin felületen történik, a játékos nézet ettől elválasztva marad.
 - A React 19 miatt a `create-vite` és `package.json` frissítése szükséges lehet.
 
 ---

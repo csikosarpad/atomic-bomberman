@@ -52,6 +52,8 @@ export interface GameState {
 export const DEFAULT_WIDTH = 11;
 export const DEFAULT_HEIGHT = 11;
 const STORAGE_KEY = "atomic-bomberman-save-v1";
+const CUSTOM_LEVELS_STORAGE_KEY = "atomic-bomberman-custom-levels-v1";
+const LEVELS_CONFIG_STORAGE_KEY = "atomic-bomberman-levels-config-v1";
 const INITIAL_LIVES = 3;
 const INITIAL_SPEED = 1;
 const INITIAL_TIME_LEFT = 90;
@@ -67,9 +69,10 @@ interface LevelEnemyConfig {
   y: number;
 }
 
-interface LevelConfig {
+export interface LevelConfig {
   id: string;
   name: string;
+  path?: string;
   timeLeft: number;
   maxActiveBombs: number;
   player: PlayerState;
@@ -90,17 +93,77 @@ function getDefaultLevel(): LevelConfig {
   return parsedLevelsConfig.levels[DEFAULT_LEVEL_INDEX];
 }
 
+function getCustomLevels(): LevelConfig[] {
+  if (typeof window === "undefined") {
+    return [];
+  }
+
+  const rawValue = window.localStorage.getItem(CUSTOM_LEVELS_STORAGE_KEY);
+  if (!rawValue) {
+    return [];
+  }
+
+  try {
+    const parsed = JSON.parse(rawValue) as { levels?: LevelConfig[] };
+    return Array.isArray(parsed.levels) ? parsed.levels : [];
+  } catch {
+    return [];
+  }
+}
+
+function getStoredLevelsConfig(): LevelConfig[] {
+  if (typeof window === "undefined") {
+    return [];
+  }
+
+  const rawValue = window.localStorage.getItem(LEVELS_CONFIG_STORAGE_KEY);
+  if (!rawValue) {
+    return [];
+  }
+
+  try {
+    const parsed = JSON.parse(rawValue) as { levels?: LevelConfig[] };
+    return Array.isArray(parsed.levels) ? parsed.levels : [];
+  } catch {
+    return [];
+  }
+}
+
+function mergeLevels(...sources: LevelConfig[][]): LevelConfig[] {
+  const merged: LevelConfig[] = [];
+  const seenIds = new Set<string>();
+
+  for (const source of sources) {
+    for (const level of source) {
+      const key = level.id ?? `${level.name}:${level.layout.join("|")}`;
+      if (seenIds.has(key)) {
+        continue;
+      }
+
+      seenIds.add(key);
+      merged.push(level);
+    }
+  }
+
+  return merged;
+}
+
+export function getAvailableLevels(): LevelConfig[] {
+  return mergeLevels(parsedLevelsConfig.levels, getCustomLevels(), getStoredLevelsConfig());
+}
+
 function getLevelByIndex(levelIndex: number): LevelConfig {
-  if (parsedLevelsConfig.levels.length === 0) {
+  const availableLevels = getAvailableLevels();
+  if (availableLevels.length === 0) {
     return getDefaultLevel();
   }
 
-  const clampedIndex = Math.max(0, Math.min(levelIndex, parsedLevelsConfig.levels.length - 1));
-  return parsedLevelsConfig.levels[clampedIndex];
+  const clampedIndex = Math.max(0, Math.min(levelIndex, availableLevels.length - 1));
+  return availableLevels[clampedIndex];
 }
 
 export function getLevelCount(): number {
-  return parsedLevelsConfig.levels.length;
+  return getAvailableLevels().length;
 }
 
 function toCellType(symbol: string): CellType {
@@ -152,11 +215,11 @@ function deriveStatus(state: GameState, player: PlayerState): GameStatus {
 }
 
 export function createInitialGameState(levelIndex = DEFAULT_LEVEL_INDEX): GameState {
-  const level = getLevelByIndex(levelIndex);
+  const effectiveLevelIndex = Math.max(0, Math.min(levelIndex, getLevelCount() - 1));
+  const level = getLevelByIndex(effectiveLevelIndex);
   const board = buildBoardFromLayout(level.layout);
   const height = board.length;
   const width = board[0]?.length ?? DEFAULT_WIDTH;
-  const effectiveLevelIndex = Math.max(0, Math.min(levelIndex, getLevelCount() - 1));
 
   return {
     levelIndex: effectiveLevelIndex,
@@ -204,25 +267,28 @@ export function loadGameStateFromStorage(): GameState | null {
 
   try {
     const parsed = JSON.parse(rawState) as Partial<GameState>;
-    const fallback = createInitialGameState();
+    const rawLevelIndex = parsed.levelIndex ?? DEFAULT_LEVEL_INDEX;
+    const normalizedLevelIndex = Math.max(0, Math.min(rawLevelIndex, getLevelCount() - 1));
+    const fallback = createInitialGameState(normalizedLevelIndex);
+    const levelIndexChanged = rawLevelIndex !== normalizedLevelIndex;
 
     return {
       ...fallback,
       ...parsed,
       player: parsed.player ? { ...fallback.player, ...parsed.player } : fallback.player,
-      board: parsed.board ?? fallback.board,
-      bombs: parsed.bombs ?? fallback.bombs,
-      maxActiveBombs: parsed.maxActiveBombs ?? fallback.maxActiveBombs,
-      explosions: parsed.explosions ?? fallback.explosions,
-      enemies: parsed.enemies ?? fallback.enemies,
-      blastPreview: parsed.blastPreview ?? fallback.blastPreview,
-      exit: parsed.exit ?? fallback.exit,
-      deadEnemyRemains: parsed.deadEnemyRemains ?? fallback.deadEnemyRemains,
-      powerUp: parsed.powerUp ?? fallback.powerUp,
+      board: levelIndexChanged ? fallback.board : parsed.board ?? fallback.board,
+      bombs: levelIndexChanged ? fallback.bombs : parsed.bombs ?? fallback.bombs,
+      maxActiveBombs: levelIndexChanged ? fallback.maxActiveBombs : parsed.maxActiveBombs ?? fallback.maxActiveBombs,
+      explosions: levelIndexChanged ? fallback.explosions : parsed.explosions ?? fallback.explosions,
+      enemies: levelIndexChanged ? fallback.enemies : parsed.enemies ?? fallback.enemies,
+      blastPreview: levelIndexChanged ? fallback.blastPreview : parsed.blastPreview ?? fallback.blastPreview,
+      exit: levelIndexChanged ? fallback.exit : parsed.exit ?? fallback.exit,
+      deadEnemyRemains: levelIndexChanged ? fallback.deadEnemyRemains : parsed.deadEnemyRemains ?? fallback.deadEnemyRemains,
+      powerUp: levelIndexChanged ? fallback.powerUp : parsed.powerUp ?? fallback.powerUp,
       audioEnabled: parsed.audioEnabled ?? fallback.audioEnabled,
       status: parsed.status ?? fallback.status,
-      levelIndex: parsed.levelIndex ?? fallback.levelIndex,
-      timeLeft: parsed.timeLeft ?? fallback.timeLeft,
+      levelIndex: normalizedLevelIndex,
+      timeLeft: levelIndexChanged ? fallback.timeLeft : parsed.timeLeft ?? fallback.timeLeft,
       score: parsed.score ?? fallback.score,
       width: parsed.width ?? fallback.width,
       height: parsed.height ?? fallback.height,
@@ -238,6 +304,23 @@ export function clearGameStateFromStorage(): void {
   }
 
   window.localStorage.removeItem(STORAGE_KEY);
+}
+
+export function saveCustomLevelsToStorage(levels: LevelConfig[]): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(CUSTOM_LEVELS_STORAGE_KEY, JSON.stringify({ levels }));
+  window.localStorage.setItem(LEVELS_CONFIG_STORAGE_KEY, JSON.stringify({ levels }));
+}
+
+export function saveLevelsConfigToStorage(levels: LevelConfig[]): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(LEVELS_CONFIG_STORAGE_KEY, JSON.stringify({ levels }));
 }
 
 export function canMove(state: GameState, nextX: number, nextY: number): boolean {

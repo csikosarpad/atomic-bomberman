@@ -1,0 +1,56 @@
+{
+  "id": "classic-3",
+  "name": "Classic Grid 3",
+  "timeLeft": 90,
+  "maxActiveBombs": 3,
+  "player": {
+    "x": 1,
+    "y": 3,
+    "lives": 3,
+    "speed": 1
+  },
+  "exit": {
+    "x": 5,
+    "y": 4
+  },
+  "powerUp": {
+    "x": 6,
+    "y": 1,
+    "type": "bomb"
+  },
+  "enemies": [
+    {
+      "x": 8,
+      "y": 8
+    },
+    {
+      "x": 3,
+      "y": 7
+    },
+    {
+      "x": 7,
+      "y": 4
+    },
+    {
+      "x": 9,
+      "y": 1
+    },
+    {
+      "x": 3,
+      "y": 1
+    }
+  ],
+  "layout": [
+    "WWWWWWWWWWW",
+    "W...W.....W",
+    "W.W.W.WWW.W",
+    "W.W...W...W",
+    "W...W...BWW",
+    "W.W.W.WWB.W",
+    "W.W.......W",
+    "W...WWWW..W",
+    "W.WW.....WW",
+    "W....W.W..W",
+    "WWWWWWWWWWW"
+  ]
+}

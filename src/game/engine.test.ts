@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { advanceToNextLevel, canMove, createInitialGameState, hasNextLevel, loadGameStateFromStorage, movePlayer, placeBomb, saveGameStateToStorage, tickGame, togglePause } from "./engine";
+import { advanceToNextLevel, canMove, createInitialGameState, getAvailableLevels, hasNextLevel, loadGameStateFromStorage, movePlayer, placeBomb, saveCustomLevelsToStorage, saveGameStateToStorage, saveLevelsConfigToStorage, tickGame, togglePause } from "./engine";
 
 describe("game engine", () => {
   beforeEach(() => {
@@ -120,6 +120,60 @@ describe("game engine", () => {
     expect(restored?.status).toBe("playing");
   });
 
+  it("clamps an out-of-range level index to a valid level after loading", () => {
+    const state = createInitialGameState();
+    const legacyState = JSON.parse(JSON.stringify(state));
+    legacyState.levelIndex = 99;
+
+    window.localStorage.setItem("atomic-bomberman-save-v1", JSON.stringify(legacyState));
+    const restored = loadGameStateFromStorage();
+
+    expect(restored?.levelIndex).toBe(3);
+    expect(restored?.exit).toEqual({ x: 5, y: 6 });
+  });
+
+  it("adds custom levels from storage to the available level list", () => {
+    saveCustomLevelsToStorage([
+      {
+        id: "custom-level",
+        name: "Custom Level",
+        timeLeft: 60,
+        maxActiveBombs: 1,
+        player: { x: 1, y: 1, lives: 3, speed: 1 },
+        exit: { x: 3, y: 3 },
+        powerUp: null,
+        enemies: [{ x: 3, y: 1 }],
+        layout: ["WWW", "W.W", "WWW"],
+      },
+    ]);
+
+    const levels = getAvailableLevels();
+
+    expect(levels).toHaveLength(5);
+    expect(levels[4]).toMatchObject({ id: "custom-level", name: "Custom Level" });
+  });
+
+  it("stores and restores a full config payload with folder paths", () => {
+    saveLevelsConfigToStorage([
+      {
+        id: "field-1-level-1",
+        name: "Field 1",
+        path: "field_1/level_1.json",
+        timeLeft: 60,
+        maxActiveBombs: 1,
+        player: { x: 1, y: 1, lives: 3, speed: 1 },
+        exit: { x: 3, y: 3 },
+        powerUp: null,
+        enemies: [{ x: 3, y: 1 }],
+        layout: ["WWW", "W.W", "WWW"],
+      },
+    ]);
+
+    const levels = getAvailableLevels();
+
+    expect(levels).toEqual(expect.arrayContaining([expect.objectContaining({ id: "field-1-level-1", path: "field_1/level_1.json" })]));
+  });
+
   it("kills an enemy when the explosion reaches it and prevents respawn", () => {
     const state = createInitialGameState();
     const enemy = state.enemies[0];
@@ -189,6 +243,18 @@ describe("game engine", () => {
     expect(next.player.speed).toBe(2);
     expect(next.status).toBe("playing");
     expect(next.bombs).toEqual([]);
+  });
+
+  it("keeps the current lives when moving to a new level", () => {
+    const levelOne = {
+      ...createInitialGameState(0),
+      player: { x: 1, y: 1, lives: 5, speed: 2 },
+    };
+
+    const next = advanceToNextLevel(levelOne);
+
+    expect(next.player.lives).toBe(5);
+    expect(next.player.speed).toBe(2);
   });
 
   it("opens the exit once all enemies are cleared and wins when the player reaches it", () => {
