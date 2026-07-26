@@ -24,6 +24,7 @@ Ez a projekt egy klasszikus Atomic Bomberman játék React + Vite környezetben.
 - adminból kezelt custom pályák futásidőben is elérhetőek a játékban
 - adminban állítható irányítás: fel/le/bal/jobb, bomba és szünet billentyű
 - az admin felületen az online mentés/betöltés és a lokális export/import külön vizuális blokkokban jelenik meg
+- háromnyelvű felület: magyar, angol és német fordítási rendszer központi i18n modullal
 
 ## Fejlesztési irányok
 
