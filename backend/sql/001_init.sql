@@ -1,5 +1,5 @@
 -- Import this file after selecting the target database in phpMyAdmin.
--- Recommended target for the current hosting setup: delawerh_site.
+-- Recommended target for the current hosting setup: delawerh_atomicbomb.
 -- The tables use the atbomb_ prefix for project-level separation inside the shared database.
 
 CREATE TABLE IF NOT EXISTS atbomb_levels (

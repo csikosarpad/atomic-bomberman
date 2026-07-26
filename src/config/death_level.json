@@ -1,0 +1,61 @@
+{
+  "id": "death_level",
+  "name": "Death",
+  "path": "death-level.json",
+  "timeLeft": 90,
+  "maxActiveBombs": 4,
+  "player": {
+    "x": 1,
+    "y": 1,
+    "lives": 3,
+    "speed": 1
+  },
+  "exit": {
+    "x": 9,
+    "y": 9
+  },
+  "powerUp": null,
+  "enemies": [
+    {
+      "x": 9,
+      "y": 2
+    },
+    {
+      "x": 9,
+      "y": 4
+    },
+    {
+      "x": 9,
+      "y": 6
+    },
+    {
+      "x": 7,
+      "y": 7
+    },
+    {
+      "x": 5,
+      "y": 5
+    },
+    {
+      "x": 5,
+      "y": 7
+    },
+    {
+      "x": 5,
+      "y": 9
+    }
+  ],
+  "layout": [
+    "WWWWWWWWWWW",
+    "W.........W",
+    "W.W.W.W.W.W",
+    "W.........W",
+    "W.W.W.W.W.W",
+    "W.........W",
+    "W.W.W.W.W.W",
+    "W.........W",
+    "W.W.W.W.W.W",
+    "W.........W",
+    "WWWWWWWWWWW"
+  ]
+}

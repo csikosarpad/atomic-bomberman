@@ -38,11 +38,11 @@ Windowsos fejlesztési minta:
 
 1. Másold a `backend/` mappát a helyi webroot alá vagy tedd külön virtuális host alá.
 2. Hozz létre egy `config.php` fájlt a `config.example.php` alapján.
-3. phpMyAdminban válaszd ki a céladatbázist, jelenleg ez a `delawerh_site`, és importáld a `sql/001_init.sql` sémát ebbe az adatbázisba.
+3. phpMyAdminban válaszd ki a céladatbázist, jelenleg ez a `delawerh_atomicbomb`, és importáld a `sql/001_init.sql` sémát ebbe az adatbázisba.
 4. Nyisd meg a `api/health.php` végpontot ellenőrzéshez.
 5. A frontendben állítsd be a `VITE_API_BASE_URL` értékét a backend URL-re.
 
-A jelenlegi séma táblanév-prefixe `atbomb_`, így a táblák például `atbomb_levels`, `atbomb_settings` és `atbomb_api_audit_log` néven jönnek létre a közös `delawerh_site` adatbázison belül.
+A jelenlegi séma táblanév-prefixe `atbomb_`, így a táblák például `atbomb_levels`, `atbomb_settings` és `atbomb_api_audit_log` néven jönnek létre a `delawerh_atomicbomb` adatbázison belül.
 
 ## Lépésről-lépésre feltöltési útmutató a delawer.hu szerverre
 
@@ -88,28 +88,28 @@ Ide menjenek ezek a fájlok:
 
 Feltöltési cél:
 
-- `domains/delawer.hu/private_html/atomic-bomberman/config.php`
+- `domains/delawer.hu/public_html/atomic-bomberman/config.php`
 
-Ez ne legyen a publikus `public_html` alatt.
+Mivel ebben a tárhelystruktúrában jelenleg csak `public_html` van, ide kerüljön a config fájl is, és ne legyen publikusan listázható.
 
 Ez alapján a backend a saját DB-konfigurációját innen olvassa:
 
-- adatbázisnév: `delawerh_site`
+- adatbázisnév: `delawerh_atomicbomb`
 - táblaprefix: `atbomb_`
 
 ### 4. SQL és deploy jegyzetek
 
 Feltöltési cél:
 
-- `domains/delawer.hu/private_html/atomic-bomberman/sql/`
-- `domains/delawer.hu/private_html/atomic-bomberman/deploy/`
+- `domains/delawer.hu/public_html/atomic-bomberman/sql/`
+- `domains/delawer.hu/public_html/atomic-bomberman/deploy/`
 
-Ezeket nem kell a publikus webrootba tenni, elég a szerveren biztonságosan tárolni.
+Ezeket nem kötelező feltölteni, de ha felkerülnek, a könyvtárlistázás legyen tiltva.
 
 ### 5. Feltöltési sorrend
 
-1. Importáld a `sql/001_init.sql` sémát a `delawerh_site` adatbázisba.
-2. Másold fel a `config.php` fájlt a `private_html/atomic-bomberman/` alá.
+1. Importáld a `sql/001_init.sql` sémát a `delawerh_atomicbomb` adatbázisba.
+2. Másold fel a `config.php` fájlt a `public_html/atomic-bomberman/` alá.
 3. Másold fel az API PHP fájlokat a `public_html/atomic-bomberman/api/` alá.
 4. Másold fel a frontend buildet a `public_html/atomic-bomberman/` alá.
 5. Állítsd be a frontend `.env.production` vagy buildkörnyezet értékében a live API URL-t.

@@ -2,7 +2,7 @@
   "name": "atomic-bomberman",
   "private": true,
   "version": "0.0.1",
-  "packageManager": "pnpm@10.2.1",
+  "packageManager": "pnpm@11.9.0",
   "pnpm": {
     "onlyBuiltDependencies": [
       "@swc/core",
@@ -11,8 +11,13 @@
   },
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
+    "sync:levels-config": "node scripts/sync-levels-config.mjs",
+    "seed:levels-sql": "node scripts/generate-seed-sql.mjs",
+    "env:local": "node scripts/switch-env.mjs local",
+    "env:live": "node scripts/switch-env.mjs live",
+    "env:show": "node scripts/show-env.mjs",
+    "dev": "pnpm sync:levels-config && vite",
+    "build": "pnpm sync:levels-config && tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run"
   },

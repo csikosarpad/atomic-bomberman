@@ -8,8 +8,18 @@ export interface LevelPayload {
   payload_json: unknown;
 }
 
-export async function saveLevel(payload: LevelPayload): Promise<ApiResponse<{ level_key: string }>> {
-  return requestJson<{ level_key: string }>("/api/levels/save.php", {
+export interface LevelItem {
+  level_key: string;
+  name: string;
+  path: string | null;
+  payload_json: unknown;
+  version: number;
+  updated_at: string;
+  created_at: string;
+}
+
+export async function saveLevel(payload: LevelPayload): Promise<ApiResponse<{ item: LevelItem }>> {
+  return requestJson<{ item: LevelItem }>("/api/levels/save.php", {
     method: "POST",
     body: JSON.stringify(payload),
   }, {
@@ -17,16 +27,16 @@ export async function saveLevel(payload: LevelPayload): Promise<ApiResponse<{ le
   });
 }
 
-export async function listLevels(): Promise<ApiResponse<{ items: unknown[] }>> {
-  return requestJson<{ items: unknown[] }>("/api/levels/list.php", {
+export async function listLevels(): Promise<ApiResponse<{ items: LevelItem[] }>> {
+  return requestJson<{ items: LevelItem[] }>("/api/levels/list.php", {
     method: "GET",
   }, {
     baseUrl: getApiBaseUrl(),
   });
 }
 
-export async function getLevel(levelId: string): Promise<ApiResponse<{ item: unknown }>> {
-  return requestJson<{ item: unknown }>(`/api/levels/get.php?id=${encodeURIComponent(levelId)}`, {
+export async function getLevel(levelId: string): Promise<ApiResponse<{ item: LevelItem }>> {
+  return requestJson<{ item: LevelItem }>(`/api/levels/get.php?id=${encodeURIComponent(levelId)}`, {
     method: "GET",
   }, {
     baseUrl: getApiBaseUrl(),

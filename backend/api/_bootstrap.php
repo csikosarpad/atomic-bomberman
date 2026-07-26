@@ -4,12 +4,39 @@ declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
 
-$configPath = __DIR__ . '/../config.php';
-if (!file_exists($configPath)) {
+function resolveConfigPath(): ?string
+{
+    $candidates = [];
+
+    $envPath = getenv('ATBOMB_CONFIG_PATH');
+    if (is_string($envPath) && trim($envPath) !== '') {
+        $candidates[] = trim($envPath);
+    }
+
+    $apiDir = realpath(__DIR__);
+    if (is_string($apiDir) && $apiDir !== '' && strpos($apiDir, '/public_html/') !== false) {
+        $privateApiDir = str_replace('/public_html/', '/private_html/', $apiDir);
+        $candidates[] = $privateApiDir . '/../config.php';
+    }
+
+    // Fallback only: public config path should be less preferred than private_html.
+    $candidates[] = __DIR__ . '/../config.php';
+
+    foreach ($candidates as $path) {
+        if (is_string($path) && $path !== '' && file_exists($path)) {
+            return $path;
+        }
+    }
+
+    return null;
+}
+
+$configPath = resolveConfigPath();
+if ($configPath === null) {
     http_response_code(500);
     echo json_encode([
         'ok' => false,
-        'error' => 'Missing config.php. Copy config.example.php to config.php and fill in credentials.',
+        'error' => 'Missing config.php. Create config from config.example.php and set DB credentials.',
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }

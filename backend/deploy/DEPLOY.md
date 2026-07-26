@@ -4,11 +4,11 @@ Ez a mappa a szerverre feltöltéshez és a helyi Windowsos fejlesztéshez tarta
 
 ## Rövid feltöltési lista
 
-1. phpMyAdminban nyisd meg a `delawerh_site` adatbázist.
+1. phpMyAdminban nyisd meg a `delawerh_atomicbomb` adatbázist.
 2. Importáld a `backend/sql/001_init.sql` fájlt.
 3. Másold fel a `backend/api/` tartalmát ide: `domains/delawer.hu/public_html/atomic-bomberman/api/`.
 4. Másold fel a frontend buildet ide: `domains/delawer.hu/public_html/atomic-bomberman/`.
-5. Hozd létre a `config.php` fájlt ide: `domains/delawer.hu/private_html/atomic-bomberman/config.php`.
+5. Hozd létre a `config.php` fájlt ide: `domains/delawer.hu/public_html/atomic-bomberman/config.php`.
 6. Állítsd be a frontend API címet a live URL-re.
 7. Nyisd meg: `https://delawer.hu/atomic-bomberman/api/health.php`.
 

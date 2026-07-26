@@ -6,8 +6,16 @@ export interface SettingsPayload {
   payload_json: unknown;
 }
 
-export async function saveSettings(payload: SettingsPayload): Promise<ApiResponse<{ settings_key: string }>> {
-  return requestJson<{ settings_key: string }>("/api/settings/save.php", {
+export interface SettingsItem {
+  settings_key: string;
+  payload_json: unknown;
+  version: number;
+  updated_at: string;
+  created_at: string;
+}
+
+export async function saveSettings(payload: SettingsPayload): Promise<ApiResponse<{ item: SettingsItem }>> {
+  return requestJson<{ item: SettingsItem }>("/api/settings/save.php", {
     method: "POST",
     body: JSON.stringify(payload),
   }, {
@@ -15,8 +23,8 @@ export async function saveSettings(payload: SettingsPayload): Promise<ApiRespons
   });
 }
 
-export async function getSettings(settingsId: string): Promise<ApiResponse<{ item: unknown }>> {
-  return requestJson<{ item: unknown }>(`/api/settings/get.php?id=${encodeURIComponent(settingsId)}`, {
+export async function getSettings(settingsId: string): Promise<ApiResponse<{ item: SettingsItem }>> {
+  return requestJson<{ item: SettingsItem }>(`/api/settings/get.php?id=${encodeURIComponent(settingsId)}`, {
     method: "GET",
   }, {
     baseUrl: getApiBaseUrl(),

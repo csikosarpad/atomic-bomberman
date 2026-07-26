@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 return [
     'db' => [
-        'host' => '127.0.0.1',
+        // 'host' => '127.0.0.1',
+        'host' => 'localhost',      
         'port' => 3306,
-        'name' => 'delawerh_site',
-        'user' => 'atomic_bomberman_user',
-        'pass' => 'change-me',
+        'name' => 'delawerh_atomicbomb',
+        'user' => 'delawerh_atomicbomb',
+        'pass' => 'z2SAJvLmXKqsSAHyhqxA',
         'charset' => 'utf8mb4',
         'table_prefix' => 'atbomb_',
     ],

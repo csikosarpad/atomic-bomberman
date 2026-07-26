@@ -57,7 +57,7 @@ Az online mentés célja, hogy a frontend és backend minél jobban el legyen v�
 - Frontend (React/Vite): csak HTTP hívásokat végez, adatbázist közvetlenül nem ér el.
 - Backend (Apache + PHP): API endpointokat biztosít, validál és adatbázisba ment.
 - Adatbázis (MariaDB): pályák és beállítások tartós tárolása.
-- A megosztott `delawerh_site` adatbázison belül a Bomberman táblák `atbomb_` prefixet használnak.
+- A dedikált `delawerh_atomicbomb` adatbázisban a Bomberman táblák `atbomb_` prefixet használnak.
 - A deployolható backend anyagok külön a [backend/](backend/) mappában vannak.
 
 ### Javasolt API rétegek
