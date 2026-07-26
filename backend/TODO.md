@@ -4,6 +4,7 @@
 - A backend külön, deployolható egység legyen.
 - A frontend csak API-n keresztül beszéljen vele.
 - A dedikált `delawerh_atomicbomb` adatbázison belül az `atbomb_` prefix különítse el a táblákat.
+- Az admin felületen az online mentés/betöltés és a lokális export/import külön vizuális blokkokban jelenik meg.
 
 ## Feltöltési sorrend
 - [x] SQL séma importálhatóvá téve (`backend/sql/001_init.sql`)

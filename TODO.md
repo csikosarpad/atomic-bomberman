@@ -47,6 +47,7 @@
 - [x] `.env` alapú API base URL kezelés local és production között
 - [x] Admin felület bekötése online mentésre (save/load) local fallback mellett
 - [x] Konfigurálható vezérlés (keybind) online mentése és visszatöltése
+- [x] Az admin felületen az online mentés/betöltés és a lokális export/import külön vizuális blokkokban jelenik meg
 - [ ] Egyszerű authentikáció az admin API-hoz (session/token alap)
 - [ ] Backend és frontend env-különválasztás (`VITE_API_BASE_URL`, backend/config.php, `table_prefix`)
 

@@ -23,6 +23,7 @@ Ez a projekt egy klasszikus Atomic Bomberman játék React + Vite környezetben.
 - külön Admin felület: pályák és alapbeállítások kezelése, JSON export/import
 - adminból kezelt custom pályák futásidőben is elérhetőek a játékban
 - adminban állítható irányítás: fel/le/bal/jobb, bomba és szünet billentyű
+- az admin felületen az online mentés/betöltés és a lokális export/import külön vizuális blokkokban jelenik meg
 
 ## Fejlesztési irányok
 
@@ -114,6 +115,7 @@ A PHP backend a bejövő `Origin` alapján engedélyezi a CORS kéréseket.
 1. Online pályamentés az admin felületről (save/list/get/delete) local fallback mellett.
 2. Beállítások (pl. keybind) online mentése és visszatöltése.
 3. Auth + jogosultsági modell és opcionális verziózás.
+4. Az admin felületen az online mentés/betöltés és a lokális export/import külön vizuális blokkokban jelenik meg.
 
 ### Hol találod a backend csomagot
 
