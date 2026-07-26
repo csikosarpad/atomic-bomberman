@@ -19,21 +19,24 @@ export interface ExplosionCell {
   y: number;
 }
 
-import type { PowerUpState } from "./powerups";
-import { createEnemy, DEFAULT_ENEMY_COUNT, type EnemyState } from "./enemies";
+import levelsConfig from "@config/levels.json";
+import type { PowerUpState } from "@game/powerups";
+import { createEnemy, type EnemyState } from "@game/enemies";
 
-export type GameStatus = "playing" | "won" | "lost";
+export type GameStatus = "playing" | "paused" | "won" | "lost";
 
 interface DeadEnemyRemain extends ExplosionCell {
   ttl: number;
 }
 
 export interface GameState {
+  levelIndex: number;
   width: number;
   height: number;
   board: CellType[][];
   player: PlayerState;
   bombs: BombState[];
+  maxActiveBombs: number;
   explosions: ExplosionCell[];
   timeLeft: number;
   score: number;
@@ -49,53 +52,196 @@ export interface GameState {
 export const DEFAULT_WIDTH = 11;
 export const DEFAULT_HEIGHT = 11;
 const STORAGE_KEY = "atomic-bomberman-save-v1";
+const CUSTOM_LEVELS_STORAGE_KEY = "atomic-bomberman-custom-levels-v1";
+const LEVELS_CONFIG_STORAGE_KEY = "atomic-bomberman-levels-config-v1";
+const INITIAL_LIVES = 3;
+const INITIAL_SPEED = 1;
+const INITIAL_TIME_LEFT = 90;
+const INITIAL_BLAST_RANGE = 2;
+const INITIAL_BOMB_TIMER = 3;
+const INITIAL_MAX_ACTIVE_BOMBS = 2;
+const DEAD_REMAIN_TTL = 3;
 
-export function createInitialGameState(): GameState {
-  const width = DEFAULT_WIDTH;
-  const height = DEFAULT_HEIGHT;
-  const board = Array.from({ length: height }, (_, y) =>
-    Array.from({ length: width }, (_, x) => {
-      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
-        return "wall";
+type LevelLayoutSymbol = "W" | "B" | ".";
+
+interface LevelEnemyConfig {
+  x: number;
+  y: number;
+}
+
+export interface LevelConfig {
+  id: string;
+  name: string;
+  path?: string;
+  timeLeft: number;
+  maxActiveBombs: number;
+  player: PlayerState;
+  exit: ExplosionCell;
+  powerUp: PowerUpState | null;
+  enemies: LevelEnemyConfig[];
+  layout: string[];
+}
+
+interface LevelsConfig {
+  levels: LevelConfig[];
+}
+
+const DEFAULT_LEVEL_INDEX = 0;
+const parsedLevelsConfig = levelsConfig as LevelsConfig;
+
+function getDefaultLevel(): LevelConfig {
+  return parsedLevelsConfig.levels[DEFAULT_LEVEL_INDEX];
+}
+
+function getCustomLevels(): LevelConfig[] {
+  if (typeof window === "undefined") {
+    return [];
+  }
+
+  const rawValue = window.localStorage.getItem(CUSTOM_LEVELS_STORAGE_KEY);
+  if (!rawValue) {
+    return [];
+  }
+
+  try {
+    const parsed = JSON.parse(rawValue) as { levels?: LevelConfig[] };
+    return Array.isArray(parsed.levels) ? parsed.levels : [];
+  } catch {
+    return [];
+  }
+}
+
+function getStoredLevelsConfig(): LevelConfig[] {
+  if (typeof window === "undefined") {
+    return [];
+  }
+
+  const rawValue = window.localStorage.getItem(LEVELS_CONFIG_STORAGE_KEY);
+  if (!rawValue) {
+    return [];
+  }
+
+  try {
+    const parsed = JSON.parse(rawValue) as { levels?: LevelConfig[] };
+    return Array.isArray(parsed.levels) ? parsed.levels : [];
+  } catch {
+    return [];
+  }
+}
+
+function mergeLevels(...sources: LevelConfig[][]): LevelConfig[] {
+  const merged: LevelConfig[] = [];
+  const seenIds = new Set<string>();
+
+  for (const source of sources) {
+    for (const level of source) {
+      const key = level.id ?? `${level.name}:${level.layout.join("|")}`;
+      if (seenIds.has(key)) {
+        continue;
       }
-      if (x % 2 === 0 && y % 2 === 0) {
-        return "wall";
-      }
-      if (x === 1 && y === 1) {
-        return "empty";
-      }
-      if (x === 2 && y === 1) {
-        return "empty";
-      }
-      if (x === 1 && y === 2) {
-        return "empty";
-      }
-      if (x === width - 2 && y === height - 2) {
-        return "empty";
-      }
-      if (x > 1 && y > 1 && (x + y) % 2 === 0) {
-        return "breakable";
-      }
-      return "empty";
-    })
-  );
+
+      seenIds.add(key);
+      merged.push(level);
+    }
+  }
+
+  return merged;
+}
+
+export function getAvailableLevels(): LevelConfig[] {
+  return mergeLevels(parsedLevelsConfig.levels, getCustomLevels(), getStoredLevelsConfig());
+}
+
+function getLevelByIndex(levelIndex: number): LevelConfig {
+  const availableLevels = getAvailableLevels();
+  if (availableLevels.length === 0) {
+    return getDefaultLevel();
+  }
+
+  const clampedIndex = Math.max(0, Math.min(levelIndex, availableLevels.length - 1));
+  return availableLevels[clampedIndex];
+}
+
+export function getLevelCount(): number {
+  return getAvailableLevels().length;
+}
+
+function toCellType(symbol: string): CellType {
+  const typed = symbol as LevelLayoutSymbol;
+
+  if (typed === "W") {
+    return "wall";
+  }
+
+  if (typed === "B") {
+    return "breakable";
+  }
+
+  return "empty";
+}
+
+function buildBoardFromLayout(layout: string[]): CellType[][] {
+  return layout.map((row) => row.split("").map((symbol) => toCellType(symbol)));
+}
+
+function isWalkable(state: GameState, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x >= state.width || y >= state.height) {
+    return false;
+  }
+
+  const cell = state.board[y][x];
+  return cell !== "wall" && cell !== "breakable";
+}
+
+function decayDeadEnemyRemains(remains: DeadEnemyRemain[]): DeadEnemyRemain[] {
+  return remains
+    .map((cell) => ({ ...cell, ttl: (cell.ttl ?? DEAD_REMAIN_TTL) - 1 }))
+    .filter((cell) => (cell.ttl ?? DEAD_REMAIN_TTL) > 0);
+}
+
+function deriveStatus(state: GameState, player: PlayerState): GameStatus {
+  const reachedExit = state.exit?.x === player.x && state.exit?.y === player.y;
+  const allEnemiesCleared = state.enemies.every((enemy) => !enemy.alive);
+
+  if (player.lives <= 0 || state.timeLeft <= 0) {
+    return "lost";
+  }
+
+  if (reachedExit && allEnemiesCleared) {
+    return "won";
+  }
+
+  return "playing";
+}
+
+export function createInitialGameState(levelIndex = DEFAULT_LEVEL_INDEX): GameState {
+  const effectiveLevelIndex = Math.max(0, Math.min(levelIndex, getLevelCount() - 1));
+  const level = getLevelByIndex(effectiveLevelIndex);
+  const board = buildBoardFromLayout(level.layout);
+  const height = board.length;
+  const width = board[0]?.length ?? DEFAULT_WIDTH;
 
   return {
+    levelIndex: effectiveLevelIndex,
     width,
     height,
     board,
-    player: { x: 1, y: 1, lives: 3, speed: 1 },
+    player: {
+      x: level.player.x,
+      y: level.player.y,
+      lives: level.player.lives ?? INITIAL_LIVES,
+      speed: level.player.speed ?? INITIAL_SPEED,
+    },
     bombs: [],
+    maxActiveBombs: level.maxActiveBombs ?? INITIAL_MAX_ACTIVE_BOMBS,
     explosions: [],
-    timeLeft: 90,
+    timeLeft: level.timeLeft ?? INITIAL_TIME_LEFT,
     score: 0,
-    powerUp: { x: 3, y: 3, type: "bomb" },
+    powerUp: level.powerUp,
     audioEnabled: true,
-    enemies: Array.from({ length: DEFAULT_ENEMY_COUNT }, (_, index) =>
-      createEnemy(4 + index * 1, 4 + (index % 2) * 1)
-    ),
+    enemies: level.enemies.map((enemy) => createEnemy(enemy.x, enemy.y)),
     blastPreview: [],
-    exit: { x: width - 2, y: height - 2 },
+    exit: level.exit,
     status: "playing",
     deadEnemyRemains: [],
   };
@@ -121,26 +267,28 @@ export function loadGameStateFromStorage(): GameState | null {
 
   try {
     const parsed = JSON.parse(rawState) as Partial<GameState>;
-    const fallback = createInitialGameState();
+    const rawLevelIndex = parsed.levelIndex ?? DEFAULT_LEVEL_INDEX;
+    const normalizedLevelIndex = Math.max(0, Math.min(rawLevelIndex, getLevelCount() - 1));
+    const fallback = createInitialGameState(normalizedLevelIndex);
+    const levelIndexChanged = rawLevelIndex !== normalizedLevelIndex;
 
     return {
       ...fallback,
       ...parsed,
-      player: {
-        ...fallback.player,
-        ...(parsed.player ?? {}),
-      },
-      board: parsed.board ?? fallback.board,
-      bombs: parsed.bombs ?? fallback.bombs,
-      explosions: parsed.explosions ?? fallback.explosions,
-      enemies: parsed.enemies ?? fallback.enemies,
-      blastPreview: parsed.blastPreview ?? fallback.blastPreview,
-      exit: parsed.exit ?? fallback.exit,
-      deadEnemyRemains: parsed.deadEnemyRemains ?? fallback.deadEnemyRemains,
-      powerUp: parsed.powerUp ?? fallback.powerUp,
+      player: parsed.player ? { ...fallback.player, ...parsed.player } : fallback.player,
+      board: levelIndexChanged ? fallback.board : parsed.board ?? fallback.board,
+      bombs: levelIndexChanged ? fallback.bombs : parsed.bombs ?? fallback.bombs,
+      maxActiveBombs: levelIndexChanged ? fallback.maxActiveBombs : parsed.maxActiveBombs ?? fallback.maxActiveBombs,
+      explosions: levelIndexChanged ? fallback.explosions : parsed.explosions ?? fallback.explosions,
+      enemies: levelIndexChanged ? fallback.enemies : parsed.enemies ?? fallback.enemies,
+      blastPreview: levelIndexChanged ? fallback.blastPreview : parsed.blastPreview ?? fallback.blastPreview,
+      exit: levelIndexChanged ? fallback.exit : parsed.exit ?? fallback.exit,
+      deadEnemyRemains: levelIndexChanged ? fallback.deadEnemyRemains : parsed.deadEnemyRemains ?? fallback.deadEnemyRemains,
+      powerUp: levelIndexChanged ? fallback.powerUp : parsed.powerUp ?? fallback.powerUp,
       audioEnabled: parsed.audioEnabled ?? fallback.audioEnabled,
       status: parsed.status ?? fallback.status,
-      timeLeft: parsed.timeLeft ?? fallback.timeLeft,
+      levelIndex: normalizedLevelIndex,
+      timeLeft: levelIndexChanged ? fallback.timeLeft : parsed.timeLeft ?? fallback.timeLeft,
       score: parsed.score ?? fallback.score,
       width: parsed.width ?? fallback.width,
       height: parsed.height ?? fallback.height,
@@ -158,17 +306,33 @@ export function clearGameStateFromStorage(): void {
   window.localStorage.removeItem(STORAGE_KEY);
 }
 
+export function saveCustomLevelsToStorage(levels: LevelConfig[]): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(CUSTOM_LEVELS_STORAGE_KEY, JSON.stringify({ levels }));
+  window.localStorage.setItem(LEVELS_CONFIG_STORAGE_KEY, JSON.stringify({ levels }));
+}
+
+export function saveLevelsConfigToStorage(levels: LevelConfig[]): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(LEVELS_CONFIG_STORAGE_KEY, JSON.stringify({ levels }));
+}
+
 export function canMove(state: GameState, nextX: number, nextY: number): boolean {
   if (!Number.isInteger(nextX) || !Number.isInteger(nextY)) {
     return false;
   }
 
-  if (nextX < 0 || nextY < 0 || nextX >= state.width || nextY >= state.height) {
+  if (!isWalkable(state, nextX, nextY)) {
     return false;
   }
 
-  const target = state.board[nextY][nextX];
-  return target !== "wall" && target !== "breakable";
+  return true;
 }
 
 export function movePlayer(state: GameState, direction: "up" | "down" | "left" | "right"): GameState {
@@ -195,12 +359,9 @@ export function movePlayer(state: GameState, direction: "up" | "down" | "left" |
     ...state,
     player: { ...state.player, x: nextX, y: nextY },
   };
+  const status = deriveStatus(nextState, nextState.player);
 
-  const reachedExit = nextState.exit && nextState.player.x === nextState.exit.x && nextState.player.y === nextState.exit.y;
-  const allEnemiesCleared = nextState.enemies.every((enemy) => !enemy.alive);
-  const status = nextState.player.lives <= 0 || nextState.timeLeft <= 0 ? "lost" : reachedExit && allEnemiesCleared ? "won" : "playing";
-
-  if (nextState.powerUp && nextState.powerUp.x === nextX && nextState.powerUp.y === nextY) {
+  if (nextState.powerUp?.x === nextX && nextState.powerUp?.y === nextY) {
     const collected = nextState.powerUp.type;
     return {
       ...nextState,
@@ -225,13 +386,17 @@ export function placeBomb(state: GameState): GameState {
     return state;
   }
 
+  if (state.bombs.length >= state.maxActiveBombs) {
+    return state;
+  }
+
   if (state.bombs.some((bomb) => bomb.x === state.player.x && bomb.y === state.player.y)) {
     return state;
   }
 
   return {
     ...state,
-    bombs: [...state.bombs, { x: state.player.x, y: state.player.y, timer: 3, range: 2 }],
+    bombs: [...state.bombs, { x: state.player.x, y: state.player.y, timer: INITIAL_BOMB_TIMER, range: INITIAL_BLAST_RANGE }],
     blastPreview: [],
   };
 }
@@ -265,20 +430,19 @@ function getBlastCells(state: GameState, x: number, y: number, range: number): E
 }
 
 export function tickGame(state: GameState): GameState {
-  if (state.status !== "playing") {
-    const nextDeadEnemyRemains = state.deadEnemyRemains
-      .map((cell) => ({ ...cell, ttl: (cell.ttl ?? 3) - 1 }))
-      .filter((cell) => (cell.ttl ?? 3) > 0);
+  if (state.status === "paused") {
+    return state;
+  }
 
+  const nextDeadEnemyRemains = decayDeadEnemyRemains(state.deadEnemyRemains);
+
+  if (state.status !== "playing") {
     return {
       ...state,
       deadEnemyRemains: nextDeadEnemyRemains,
     };
   }
 
-  const nextDeadEnemyRemains = state.deadEnemyRemains
-    .map((cell) => ({ ...cell, ttl: (cell.ttl ?? 3) - 1 }))
-    .filter((cell) => (cell.ttl ?? 3) > 0);
   const tickingBombs = state.bombs.map((bomb) => ({ ...bomb, timer: bomb.timer - 1 }));
   const nextBombs = tickingBombs.filter((bomb) => bomb.timer > 0);
 
@@ -309,7 +473,8 @@ export function tickGame(state: GameState): GameState {
   const nextScore = state.score + scoreGain;
   const playerHit = explosionCells.some(({ x, y }) => state.player.x === x && state.player.y === y);
   const playerCaughtByEnemy = movedEnemies.some((enemy) => enemy.x === state.player.x && enemy.y === state.player.y);
-  const nextPlayer = playerHit || playerCaughtByEnemy ? { ...state.player, lives: 0 } : state.player;
+  const playerDefeatedThisTick = playerHit || playerCaughtByEnemy;
+  const nextPlayer = playerDefeatedThisTick ? { ...state.player, lives: Math.max(0, state.player.lives - 1) } : state.player;
 
   const nextEnemies = enemies.map((enemy) => {
     if (explosionCells.some(({ x, y }) => enemy.x === x && enemy.y === y)) {
@@ -320,12 +485,18 @@ export function tickGame(state: GameState): GameState {
   });
 
   const allEnemiesCleared = nextEnemies.every((enemy) => !enemy.alive);
-  const exitReached = state.exit && nextPlayer.x === state.exit.x && nextPlayer.y === state.exit.y;
-  const nextStatus = nextPlayer.lives <= 0 || state.timeLeft <= 1 || playerCaughtByEnemy ? "lost" : exitReached && allEnemiesCleared ? "won" : state.status;
+  const exitReached = state.exit?.x === nextPlayer.x && state.exit?.y === nextPlayer.y;
+  let nextStatus: GameStatus = state.status;
+
+  if (playerDefeatedThisTick || nextPlayer.lives <= 0 || state.timeLeft <= 1) {
+    nextStatus = "lost";
+  } else if (exitReached && allEnemiesCleared) {
+    nextStatus = "won";
+  }
 
   const deadEnemyRemains = [
     ...nextDeadEnemyRemains,
-    ...blastedEnemies.map((enemy) => ({ x: enemy.x, y: enemy.y, ttl: 3 })),
+    ...blastedEnemies.map((enemy) => ({ x: enemy.x, y: enemy.y, ttl: DEAD_REMAIN_TTL })),
   ].filter((cell, index, cells) => cells.findIndex((candidate) => candidate.x === cell.x && candidate.y === cell.y) === index);
 
   return {
@@ -362,34 +533,91 @@ function isTrapped(state: GameState, x: number, y: number): boolean {
 }
 
 function moveEnemy(state: GameState, enemy: EnemyState): EnemyState {
-  const bombDanger = state.bombs.some((bomb) => Math.abs(bomb.x - enemy.x) + Math.abs(bomb.y - enemy.y) <= 2);
+  const getNeighbors = (x: number, y: number) =>
+    [
+      { x: x + 1, y },
+      { x: x - 1, y },
+      { x, y: y + 1 },
+      { x, y: y - 1 },
+    ].filter((next) => isWalkable(state, next.x, next.y));
 
-  const candidates = [
-    { x: enemy.x + 1, y: enemy.y },
-    { x: enemy.x - 1, y: enemy.y },
-    { x: enemy.x, y: enemy.y + 1 },
-    { x: enemy.x, y: enemy.y - 1 },
-  ].filter(({ x, y }) => {
-    if (x < 0 || y < 0 || x >= state.width || y >= state.height) {
-      return false;
+  const findNextStepToPlayer = (): { x: number; y: number } | null => {
+    const startKey = `${enemy.x},${enemy.y}`;
+    const targetKey = `${state.player.x},${state.player.y}`;
+    const queue: Array<{ x: number; y: number }> = [{ x: enemy.x, y: enemy.y }];
+    const visited = new Set<string>([startKey]);
+    const previous = new Map<string, string>();
+
+    while (queue.length > 0) {
+      const current = queue.shift();
+      if (!current) {
+        break;
+      }
+
+      const currentKey = `${current.x},${current.y}`;
+      if (currentKey === targetKey) {
+        break;
+      }
+
+      for (const next of getNeighbors(current.x, current.y)) {
+        const nextKey = `${next.x},${next.y}`;
+        if (visited.has(nextKey)) {
+          continue;
+        }
+
+        visited.add(nextKey);
+        previous.set(nextKey, currentKey);
+        queue.push(next);
+      }
     }
 
-    const target = state.board[y][x];
-    return target !== "wall" && target !== "breakable";
-  });
+    if (!visited.has(targetKey)) {
+      return null;
+    }
+
+    let stepKey = targetKey;
+    let priorKey = previous.get(stepKey);
+
+    while (priorKey && priorKey !== startKey) {
+      stepKey = priorKey;
+      priorKey = previous.get(stepKey);
+    }
+
+    if (!priorKey) {
+      return null;
+    }
+
+    const [stepX, stepY] = stepKey.split(",").map(Number);
+    return { x: stepX, y: stepY };
+  };
+
+  const minBombDistance = (x: number, y: number): number => {
+    if (state.bombs.length === 0) {
+      return Number.POSITIVE_INFINITY;
+    }
+
+    return Math.min(...state.bombs.map((bomb) => Math.abs(bomb.x - x) + Math.abs(bomb.y - y)));
+  };
+
+  const bombDanger = state.bombs.some((bomb) => Math.abs(bomb.x - enemy.x) + Math.abs(bomb.y - enemy.y) <= 2);
+
+  const candidates = getNeighbors(enemy.x, enemy.y);
 
   if (bombDanger) {
     const safest = candidates
       .filter(({ x, y }) => !state.bombs.some((bomb) => Math.abs(bomb.x - x) + Math.abs(bomb.y - y) <= 2))
       .sort((a, b) => {
-        const distanceA = Math.abs(a.x - state.player.x) + Math.abs(a.y - state.player.y);
-        const distanceB = Math.abs(b.x - state.player.x) + Math.abs(b.y - state.player.y);
-        return distanceA - distanceB;
+        return minBombDistance(b.x, b.y) - minBombDistance(a.x, a.y);
       })[0];
 
     if (safest) {
       return { ...enemy, x: safest.x, y: safest.y };
     }
+  }
+
+  const chaseStep = findNextStepToPlayer();
+  if (chaseStep) {
+    return { ...enemy, x: chaseStep.x, y: chaseStep.y };
   }
 
   const fallback = candidates[0];
@@ -404,5 +632,38 @@ export function toggleAudio(state: GameState): GameState {
   return {
     ...state,
     audioEnabled: !state.audioEnabled,
+  };
+}
+
+export function togglePause(state: GameState): GameState {
+  if (state.status === "won" || state.status === "lost") {
+    return state;
+  }
+
+  return {
+    ...state,
+    status: state.status === "paused" ? "playing" : "paused",
+  };
+}
+
+export function hasNextLevel(state: GameState): boolean {
+  return state.levelIndex < getLevelCount() - 1;
+}
+
+export function advanceToNextLevel(state: GameState): GameState {
+  if (!hasNextLevel(state)) {
+    return createInitialGameState(DEFAULT_LEVEL_INDEX);
+  }
+
+  const nextState = createInitialGameState(state.levelIndex + 1);
+
+  return {
+    ...nextState,
+    score: state.score,
+    player: {
+      ...nextState.player,
+      lives: state.player.lives,
+      speed: state.player.speed,
+    },
   };
 }

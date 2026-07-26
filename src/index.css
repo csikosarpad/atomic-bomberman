@@ -18,8 +18,32 @@ body {
 }
 
 main {
-  max-width: 720px;
+  max-width: 820px;
   width: 100%;
+}
+
+.mode-switcher {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mode-switcher button,
+.tool-palette button,
+.editor-actions button,
+.upload-button {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 12px;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+}
+
+.mode-switcher button.active,
+.tool-palette button.active,
+.control-binding-row button.active {
+  background: #16a34a;
 }
 
 .hud {
@@ -126,11 +150,189 @@ main {
   z-index: 1;
 }
 
-button {
-  border: 0;
-  border-radius: 999px;
-  padding: 6px 10px;
-  background: #2563eb;
-  color: white;
+.editor-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #1b1b1b;
+  border: 1px solid #2f2f2f;
+}
+
+.editor-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.editor-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.editor-controls select,
+.editor-controls input {
+  border-radius: 8px;
+  border: 1px solid #4b5563;
+  padding: 6px 8px;
+}
+
+.tool-palette,
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.upload-button {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.upload-button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
   cursor: pointer;
+}
+
+.editor-board {
+  display: grid;
+  grid-template-columns: repeat(11, 28px);
+  gap: 2px;
+  padding: 8px;
+  background: #1f1f1f;
+  border-radius: 8px;
+  width: fit-content;
+}
+
+.cell-editor {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  padding: 0;
+  background: #2f2f2f;
+}
+
+.cell-editor.wall {
+  background: #4b5563;
+}
+
+.cell-editor.breakable {
+  background: #c0845a;
+}
+
+.cell-editor.empty {
+  background: #2f2f2f;
+}
+
+.cell-editor.player {
+  background: #22c55e;
+}
+
+.cell-editor.exit {
+  background: #38bdf8;
+}
+
+.cell-editor.powerup {
+  background: #eab308;
+}
+
+.cell-editor.enemy {
+  background: #ef4444;
+}
+
+.editor-message {
+  margin: 0;
+  color: #fde68a;
+}
+
+.controls-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #222;
+  border: 1px solid #3a3a3a;
+}
+
+.controls-panel h3 {
+  margin: 0;
+}
+
+.controls-panel p {
+  margin: 0;
+  color: #d1d5db;
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(180px, 1fr));
+  gap: 8px 12px;
+}
+
+.control-binding-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.control-binding-row button {
+  min-width: 96px;
+}
+
+@media (max-width: 900px) {
+  .app-shell {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  main {
+    max-width: 100%;
+  }
+
+  .board,
+  .editor-board {
+    grid-template-columns: repeat(11, 24px);
+    gap: 2px;
+  }
+
+  .cell,
+  .cell-editor {
+    width: 24px;
+    height: 24px;
+  }
+
+  .mobile-controls {
+    position: sticky;
+    bottom: 8px;
+    padding: 10px;
+    border-radius: 14px;
+    background: rgba(17, 17, 17, 0.9);
+    backdrop-filter: blur(6px);
+    z-index: 2;
+  }
+
+  .control-button {
+    width: 54px;
+    height: 54px;
+    font-size: 24px;
+  }
+
+  .bomb-button {
+    width: 64px;
+  }
+
+  .controls-grid {
+    grid-template-columns: 1fr;
+  }
 }

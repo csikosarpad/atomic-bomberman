@@ -1,35 +1,113 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import explosionSoundAsset from "./assets/sounds/SCI-FI_BlastExplosion_ShotFire_05_SETHAULDSAUDIO.wav";
-import stepSoundAsset from "./assets/sounds/FTSP_Ground_Mono_06.wav";
-import backgroundMusicAsset from "./assets/sounds/699689__chocofactory__8-bit-loop.mp3";
-import deathSoundAsset from "./assets/sounds/817288__nightdrawr__short-death-sound.mp3";
-import playerDeathSoundAsset from "./assets/sounds/523216__feed__death-scream.wav";
-import { clearGameStateFromStorage, createInitialGameState, loadGameStateFromStorage, movePlayer, placeBomb, saveGameStateToStorage, tickGame, toggleAudio } from "./game/engine";
+import { AdminView } from "@app/components/AdminView";
+import { GameView } from "@app/components/GameView";
+import { toCellKey } from "@app/board";
+import { ACTION_LABELS, formatKeyCode, loadControlBindings, saveControlBindings, toDirectionByCode, type ControlAction, type ControlBindings } from "@app/controls";
+import { useGameAudio } from "@app/hooks/useGameAudio";
+import { advanceToNextLevel, clearGameStateFromStorage, createInitialGameState, getAvailableLevels, hasNextLevel, loadGameStateFromStorage, movePlayer, placeBomb, saveCustomLevelsToStorage, saveGameStateToStorage, saveLevelsConfigToStorage, tickGame, toggleAudio, togglePause } from "@game/engine";
+import { buildLayoutFromGrid, createInitialEditorLevel, normalizeEditorLevel, parseLevelsConfig, serializeLevelToJson, serializeLevelsConfigToJson, validateLevel, type EditorLevelDraft } from "@game/levelEditor";
+
+type EditorTool = "wall" | "breakable" | "empty" | "player" | "exit" | "powerup" | "enemy";
+
+function isEditableEventTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT") {
+    return true;
+  }
+
+  return target.isContentEditable;
+}
 
 function App() {
   const [gameState, setGameState] = useState(() => loadGameStateFromStorage() ?? createInitialGameState());
+  useGameAudio(gameState);
+
   const [showResetOverlay, setShowResetOverlay] = useState(false);
-  const explosionSoundRef = useRef<HTMLAudioElement | null>(null);
-  const stepSoundRef = useRef<HTMLAudioElement | null>(null);
-  const deathSoundRef = useRef<HTMLAudioElement | null>(null);
-  const playerDeathSoundRef = useRef<HTMLAudioElement | null>(null);
-  const backgroundMusicRef = useRef<HTMLAudioElement | null>(null);
-  const backgroundMusicFadeTimeoutRef = useRef<number | null>(null);
-  const previousPlayerRef = useRef<{ x: number; y: number } | null>(null);
-  const previousExplosionSignatureRef = useRef<string>("");
-  const previousGameStateRef = useRef(gameState);
+  const [activeView, setActiveView] = useState<"game" | "admin">(() => (window.location.hash === "#admin" ? "admin" : "game"));
+  const [editorLevel, setEditorLevel] = useState(() => createInitialEditorLevel());
+  const [editorLevels, setEditorLevels] = useState<EditorLevelDraft[]>(() =>
+    getAvailableLevels().map((level) => normalizeEditorLevel(level as EditorLevelDraft))
+  );
+  const [controlBindings, setControlBindings] = useState<ControlBindings>(() => loadControlBindings());
+  const [pendingControlAction, setPendingControlAction] = useState<ControlAction | null>(null);
+  const [controlMessage, setControlMessage] = useState<string>("");
+  const [selectedLevelId, setSelectedLevelId] = useState<string>(createInitialEditorLevel().id);
+  const [editorTool, setEditorTool] = useState<EditorTool>("wall");
+  const [editorMessage, setEditorMessage] = useState<string>("");
+  const isPaintingRef = useRef(false);
+  const directionByCode = useMemo(() => toDirectionByCode(controlBindings), [controlBindings]);
+
+  useEffect(() => {
+    const stopPainting = () => {
+      isPaintingRef.current = false;
+    };
+
+    window.addEventListener("mouseup", stopPainting);
+    window.addEventListener("touchend", stopPainting);
+    window.addEventListener("pointerup", stopPainting);
+    window.addEventListener("pointercancel", stopPainting);
+
+    return () => {
+      window.removeEventListener("mouseup", stopPainting);
+      window.removeEventListener("touchend", stopPainting);
+      window.removeEventListener("pointerup", stopPainting);
+      window.removeEventListener("pointercancel", stopPainting);
+    };
+  }, []);
+
+  useEffect(() => {
+    saveControlBindings(controlBindings);
+  }, [controlBindings]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      const direction = {
-        ArrowUp: "up",
-        ArrowDown: "down",
-        ArrowLeft: "left",
-        ArrowRight: "right",
-      }[event.key] as "up" | "down" | "left" | "right" | undefined;
+      if (pendingControlAction) {
+        event.preventDefault();
+
+        if (event.code === "Escape") {
+          setPendingControlAction(null);
+          setControlMessage("Billentyűkiosztás rögzítése megszakítva.");
+          return;
+        }
+
+        const duplicateAction = (Object.entries(controlBindings) as Array<[ControlAction, string]>).find(([action, code]) => {
+          return action !== pendingControlAction && code === event.code;
+        });
+
+        if (duplicateAction) {
+          setControlMessage(`A ${formatKeyCode(event.code)} már hozzá van rendelve: ${ACTION_LABELS[duplicateAction[0]]}.`);
+          return;
+        }
+
+        setControlBindings((current) => ({
+          ...current,
+          [pendingControlAction]: event.code,
+        }));
+        setPendingControlAction(null);
+        setControlMessage(`${ACTION_LABELS[pendingControlAction]}: ${formatKeyCode(event.code)} beállítva.`);
+        return;
+      }
+
+      if (isEditableEventTarget(event.target)) {
+        if (event.target instanceof HTMLInputElement && event.target.type === "number" && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+          return;
+        }
+        return;
+      }
+
+      const direction = directionByCode[event.code];
 
       if (!direction) {
-        if (event.key === " ") {
+        if (event.code === controlBindings.pause) {
+          event.preventDefault();
+          setGameState((current) => togglePause(current));
+          return;
+        }
+
+        if (event.code === controlBindings.bomb) {
           event.preventDefault();
           setGameState((current) => placeBomb(current));
         }
@@ -42,7 +120,7 @@ function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [controlBindings, directionByCode, pendingControlAction]);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -56,141 +134,18 @@ function App() {
     saveGameStateToStorage(gameState);
   }, [gameState]);
 
-  useEffect(() => {
-    explosionSoundRef.current = new Audio(explosionSoundAsset);
-    stepSoundRef.current = new Audio(stepSoundAsset);
-    deathSoundRef.current = new Audio(deathSoundAsset);
-    playerDeathSoundRef.current = new Audio(playerDeathSoundAsset);
-    backgroundMusicRef.current = new Audio(backgroundMusicAsset);
-
-    if (explosionSoundRef.current) {
-      explosionSoundRef.current.volume = 0.35;
-    }
-
-    if (stepSoundRef.current) {
-      stepSoundRef.current.volume = 0.2;
-    }
-
-    if (deathSoundRef.current) {
-      deathSoundRef.current.volume = 0.35;
-    }
-
-    if (playerDeathSoundRef.current) {
-      playerDeathSoundRef.current.volume = 0.45;
-    }
-
-    if (backgroundMusicRef.current) {
-      backgroundMusicRef.current.volume = 0.001;
-      backgroundMusicRef.current.loop = true;
-      backgroundMusicRef.current.preload = "auto";
-    }
-
-    return () => {
-      if (backgroundMusicFadeTimeoutRef.current) {
-        window.clearTimeout(backgroundMusicFadeTimeoutRef.current);
-      }
-      backgroundMusicRef.current?.pause();
-    };
-  }, []);
-
-  useEffect(() => {
-    const fadeBackgroundMusic = (enabled: boolean) => {
-      const audio = backgroundMusicRef.current;
-      if (!audio) {
-        return;
-      }
-
-      if (backgroundMusicFadeTimeoutRef.current) {
-        window.clearTimeout(backgroundMusicFadeTimeoutRef.current);
-      }
-
-      const targetVolume = enabled ? 0.12 : 0;
-      const startVolume = audio.volume;
-      const startTime = window.performance.now();
-      const duration = 400;
-
-      const step = () => {
-        const elapsed = window.performance.now() - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        audio.volume = startVolume + (targetVolume - startVolume) * eased;
-
-        if (progress < 1) {
-          backgroundMusicFadeTimeoutRef.current = window.setTimeout(step, 16);
-          return;
-        }
-
-        if (!enabled) {
-          audio.pause();
-          audio.currentTime = 0;
-        }
-      };
-
-      if (enabled) {
-        const playResult = audio.play();
-        if (playResult && typeof playResult.catch === "function") {
-          void playResult.catch(() => undefined);
-        }
-        audio.volume = 0.001;
-      } else {
-        audio.pause();
-      }
-
-      step();
-    };
-
-    fadeBackgroundMusic(gameState.audioEnabled);
-  }, [gameState.audioEnabled]);
-
-  useEffect(() => {
-    const playSound = (sound: HTMLAudioElement | null) => {
-      if (!gameState.audioEnabled || !sound) {
-        return;
-      }
-
-      sound.currentTime = 0;
-      const playResult = sound.play();
-      if (playResult && typeof playResult.catch === "function") {
-        void playResult.catch(() => undefined);
-      }
-    };
-
-    const playerPosition = { x: gameState.player.x, y: gameState.player.y };
-    if (previousPlayerRef.current && (previousPlayerRef.current.x !== playerPosition.x || previousPlayerRef.current.y !== playerPosition.y)) {
-      playSound(stepSoundRef.current);
-    }
-    previousPlayerRef.current = playerPosition;
-
-    const explosionSignature = gameState.explosions.map((cell) => `${cell.x},${cell.y}`).join("|");
-    const previousExplosionSignature = previousExplosionSignatureRef.current;
-    if (explosionSignature && explosionSignature !== previousExplosionSignature) {
-      playSound(explosionSoundRef.current);
-    }
-    previousExplosionSignatureRef.current = explosionSignature;
-
-    const previousEnemies = previousGameStateRef.current?.enemies ?? [];
-    const killedEnemies = gameState.enemies.filter((enemy) => {
-      if (enemy.alive) {
-        return false;
-      }
-
-      const priorEnemy = previousEnemies.find((previousEnemy) => previousEnemy.x === enemy.x && previousEnemy.y === enemy.y);
-      return priorEnemy?.alive === true;
-    });
-
-    if (killedEnemies.length > 0) {
-      playSound(deathSoundRef.current);
-    }
-
-    const previousPlayerLives = previousGameStateRef.current?.player.lives ?? gameState.player.lives;
-    if (previousPlayerLives > 0 && gameState.player.lives === 0) {
-      playSound(playerDeathSoundRef.current);
-    }
-
-    previousGameStateRef.current = gameState;
-  }, [gameState.audioEnabled, gameState.enemies, gameState.explosions, gameState.player.lives, gameState.player.x, gameState.player.y]);
-
   const board = useMemo(() => gameState.board, [gameState.board]);
+  const aliveEnemies = useMemo(() => gameState.enemies.filter((enemy) => enemy.alive), [gameState.enemies]);
+  const bombSet = useMemo(() => new Set(gameState.bombs.map((bomb) => toCellKey(bomb.x, bomb.y))), [gameState.bombs]);
+  const enemySet = useMemo(() => new Set(aliveEnemies.map((enemy) => toCellKey(enemy.x, enemy.y))), [aliveEnemies]);
+  const deadEnemySet = useMemo(
+    () => new Set((gameState.deadEnemyRemains ?? []).map((enemy) => toCellKey(enemy.x, enemy.y))),
+    [gameState.deadEnemyRemains]
+  );
+  const blastSet = useMemo(() => new Set((gameState.explosions ?? []).map((blast) => toCellKey(blast.x, blast.y))), [gameState.explosions]);
+  const powerUpKey = gameState.powerUp ? toCellKey(gameState.powerUp.x, gameState.powerUp.y) : null;
+  const exitKey = gameState.exit ? toCellKey(gameState.exit.x, gameState.exit.y) : null;
+  const allEnemiesCleared = aliveEnemies.length === 0;
   const exitBlink = (Date.now() / 300) % 2 < 1;
 
   const handleMove = (direction: "up" | "down" | "left" | "right") => {
@@ -201,16 +156,18 @@ function App() {
     setGameState((current) => placeBomb(current));
   };
 
+  const handleTogglePause = () => {
+    setGameState((current) => togglePause(current));
+  };
+
   const handleResetRequest = () => {
     setShowResetOverlay(true);
   };
 
   const handleResetConfirm = () => {
+    const freshState = createInitialGameState(gameState.levelIndex);
     clearGameStateFromStorage();
-    previousPlayerRef.current = null;
-    previousExplosionSignatureRef.current = "";
-    previousGameStateRef.current = createInitialGameState();
-    setGameState(createInitialGameState());
+    setGameState(freshState);
     setShowResetOverlay(false);
   };
 
@@ -218,18 +175,248 @@ function App() {
     setShowResetOverlay(false);
   };
 
+  const handleWinAction = () => {
+    const nextState = hasNextLevel(gameState) ? advanceToNextLevel(gameState) : createInitialGameState();
+    clearGameStateFromStorage();
+    setGameState(nextState);
+  };
+
+  const applyEditorToolToCell = (currentLevel: EditorLevelDraft, x: number, y: number): EditorLevelDraft => {
+    const nextLayout = currentLevel.layout.map((row) => row.split(""));
+
+    if (editorTool === "wall") {
+      nextLayout[y][x] = "W";
+      return { ...currentLevel, layout: buildLayoutFromGrid(nextLayout as Array<Array<"W" | "B" | ".">>) };
+    }
+
+    if (editorTool === "breakable") {
+      nextLayout[y][x] = "B";
+      return { ...currentLevel, layout: buildLayoutFromGrid(nextLayout as Array<Array<"W" | "B" | ".">>) };
+    }
+
+    if (editorTool === "empty") {
+      nextLayout[y][x] = ".";
+      return { ...currentLevel, layout: buildLayoutFromGrid(nextLayout as Array<Array<"W" | "B" | ".">>) };
+    }
+
+    if (editorTool === "player") {
+      return { ...currentLevel, player: { ...currentLevel.player, x, y } };
+    }
+
+    if (editorTool === "exit") {
+      return { ...currentLevel, exit: { x, y } };
+    }
+
+    if (editorTool === "powerup") {
+      return {
+        ...currentLevel,
+        powerUp: currentLevel.powerUp ? { ...currentLevel.powerUp, x, y } : { x, y, type: "bomb" as const },
+      };
+    }
+
+    if (editorTool === "enemy") {
+      return {
+        ...currentLevel,
+        enemies: currentLevel.enemies.some((enemy) => enemy.x === x && enemy.y === y)
+          ? currentLevel.enemies.filter((enemy) => !(enemy.x === x && enemy.y === y))
+          : [...currentLevel.enemies, { x, y }],
+      };
+    }
+
+    return currentLevel;
+  };
+
+  const handleEditorCellPointerDown = (x: number, y: number, event?: React.PointerEvent<HTMLButtonElement>) => {
+    isPaintingRef.current = true;
+    event?.currentTarget.setPointerCapture(event.pointerId);
+    setEditorLevel((currentLevel) => applyEditorToolToCell(currentLevel, x, y));
+  };
+
+  const handleEditorCellPointerEnter = (x: number, y: number) => {
+    if (!isPaintingRef.current) {
+      return;
+    }
+
+    setEditorLevel((currentLevel) => applyEditorToolToCell(currentLevel, x, y));
+  };
+
+  const handleEditorCellPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
+    isPaintingRef.current = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const persistEditorLevels = (levels: EditorLevelDraft[]) => {
+    setEditorLevels(levels);
+    saveCustomLevelsToStorage(levels);
+  };
+
+  const selectEditorLevel = (level: EditorLevelDraft) => {
+    setEditorLevel(level);
+    setSelectedLevelId(level.id);
+  };
+
+  const selectEditorLevelById = (levelId: string) => {
+    const selected = editorLevels.find((level) => level.id === levelId);
+    if (selected) {
+      selectEditorLevel(selected);
+    }
+  };
+
+  const saveConfigFile = async (content: string, suggestedName: string) => {
+    const picker = (window as Window & { showSaveFilePicker?: (options?: { suggestedName?: string }) => Promise<{ createWritable: () => Promise<{ write: (content: string) => Promise<void>; close: () => Promise<void> }> }> }).showSaveFilePicker;
+
+    if (typeof picker === "function") {
+      const handle = await picker({ suggestedName });
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      return;
+    }
+
+    const blob = new Blob([content], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = suggestedName;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportLevel = () => {
+    const issues = validateLevel(editorLevel);
+    if (issues.length > 0) {
+      setEditorMessage(issues.join(" \n"));
+      return;
+    }
+
+    const nextLevels = [...editorLevels.filter((level) => level.id !== editorLevel.id), editorLevel];
+    persistEditorLevels(nextLevels);
+
+    const payload = serializeLevelToJson(editorLevel);
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${editorLevel.id}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setEditorMessage("Pálya exportálva és a játékhoz hozzáadva.");
+  };
+
+  const handleExportLevelsConfig = async () => {
+    const normalizedLevels = editorLevels.map((level) => normalizeEditorLevel(level));
+    const nextLevels = [...normalizedLevels.filter((level) => level.id !== editorLevel.id), normalizeEditorLevel(editorLevel)];
+    persistEditorLevels(nextLevels);
+    saveLevelsConfigToStorage(nextLevels);
+
+    const payload = serializeLevelsConfigToJson(nextLevels);
+    await saveConfigFile(payload, "levels.json");
+    setEditorMessage("Konfiguráció exportálva. A fájl felülírható a projekt config állományával.");
+  };
+
+  const handleImportLevel = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result as string) as { id?: string; name?: string; path?: string; timeLeft?: number; maxActiveBombs?: number; player?: unknown; exit?: unknown; powerUp?: unknown; enemies?: unknown; layout?: string[] };
+        if (!parsed.layout) {
+          throw new Error("Invalid layout");
+        }
+
+        const nextLevel = normalizeEditorLevel({
+          id: parsed.id ?? editorLevel.id,
+          name: parsed.name ?? editorLevel.name,
+          path: parsed.path ?? editorLevel.path,
+          timeLeft: parsed.timeLeft ?? editorLevel.timeLeft,
+          maxActiveBombs: parsed.maxActiveBombs ?? editorLevel.maxActiveBombs,
+          player: parsed.player as EditorLevelDraft["player"] | undefined,
+          exit: parsed.exit as EditorLevelDraft["exit"] | undefined,
+          powerUp: parsed.powerUp as EditorLevelDraft["powerUp"] | undefined,
+          enemies: parsed.enemies as EditorLevelDraft["enemies"] | undefined,
+          layout: parsed.layout,
+        });
+
+        const nextLevels = [...editorLevels.filter((level) => level.id !== nextLevel.id), nextLevel];
+        persistEditorLevels(nextLevels);
+        setEditorLevel(nextLevel);
+        setEditorMessage("Pálya importálva és a játékhoz hozzáadva.");
+      } catch {
+        setEditorMessage("Nem sikerült feldolgozni a fájlt.");
+      }
+    };
+
+    reader.readAsText(file);
+  };
+
+  const handleImportLevelsConfig = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = parseLevelsConfig(reader.result as string);
+        const normalizedLevels = parsed.levels.map((level) => normalizeEditorLevel(level));
+        persistEditorLevels(normalizedLevels);
+        setEditorLevel(normalizedLevels[0] ?? createInitialEditorLevel());
+        setEditorMessage("Konfiguráció importálva.");
+      } catch {
+        setEditorMessage("Nem sikerült feldolgozni a konfigfájl tartalmát.");
+      }
+    };
+
+    reader.readAsText(file);
+  };
+
+  const handleViewChange = (nextView: "game" | "admin") => {
+    setActiveView(nextView);
+    window.location.hash = nextView === "admin" ? "admin" : "game";
+  };
+
+  const beginKeyCapture = (action: ControlAction) => {
+    setPendingControlAction(action);
+    setControlMessage(`${ACTION_LABELS[action]}: nyomj le egy billentyűt (Esc = megszakítás).`);
+  };
+
+  const applyPreset = (preset: ControlBindings, name: string) => {
+    setControlBindings(preset);
+    setPendingControlAction(null);
+    setControlMessage(`${name} kiosztás alkalmazva.`);
+  };
+
   return (
     <div className="app-shell">
       <main>
         <h1>Atomic Bomberman</h1>
         <p>React + Vite játékszkenner projekt indul.</p>
-        <div className="hud">
+        <div className="mode-switcher">
+          <button type="button" className={activeView === "game" ? "active" : ""} onClick={() => handleViewChange("game")}>
+            Játék
+          </button>
+          <button type="button" className={activeView === "admin" ? "active" : ""} onClick={() => handleViewChange("admin")}>
+            Admin
+          </button>
+        </div>
+        {activeView === "game" && <div className="hud">
+          <span>Level: {gameState.levelIndex + 1}</span>
           <span>Position: {gameState.player.x}, {gameState.player.y}</span>
           <span>Time: {gameState.timeLeft}s</span>
           <span>Score: {gameState.score}</span>
-          <span>Bombs: {gameState.bombs.length}</span>
+          <span>Bombs: {gameState.bombs.length}/{gameState.maxActiveBombs}</span>
           <span>Lives: {gameState.player.lives}</span>
           <span>Speed: {gameState.player.speed}</span>
+          <button type="button" onClick={handleTogglePause}>
+            {gameState.status === "paused" ? "Resume" : "Pause"}
+          </button>
           <button type="button" onClick={() => setGameState((current) => toggleAudio(current))}>
             Audio: {gameState.audioEnabled ? "On" : "Off"}
           </button>
@@ -237,80 +424,76 @@ function App() {
             Reset
           </button>
           <span>Power-up: {gameState.powerUp?.type ?? "none"}</span>
-        </div>
-        {gameState.status !== "playing" && (
-          <div className="overlay" role="status" aria-live="polite">
-            <h2>{gameState.status === "won" ? "Győztél!" : "Vesztettél!"}</h2>
-            <p>{gameState.status === "won" ? "Elérted a kijáratot." : "A bomba, egy szörny vagy az idő elvitt."}</p>
-            <button type="button" onClick={handleResetRequest}>
-              Új játék
-            </button>
-          </div>
+        </div>}
+        {activeView === "admin" ? (
+          <AdminView
+            editorLevels={editorLevels}
+            editorLevel={editorLevel}
+            selectedLevelId={selectedLevelId}
+            editorTool={editorTool}
+            editorMessage={editorMessage}
+            onSelectLevelById={selectEditorLevelById}
+            onCreateLevel={() => {
+              const freshLevel = createInitialEditorLevel();
+              const nextLevels = [...editorLevels, freshLevel];
+              persistEditorLevels(nextLevels);
+              selectEditorLevel(freshLevel);
+              setEditorMessage("Új pálya létrehozva.");
+            }}
+            onDeleteLevel={() => {
+              const nextLevels = editorLevels.filter((level) => level.id !== editorLevel.id);
+              if (nextLevels.length === 0) {
+                const fallback = createInitialEditorLevel();
+                persistEditorLevels([fallback]);
+                selectEditorLevel(fallback);
+                setEditorMessage("A lista nem lehet üres, új alappálya létrehozva.");
+                return;
+              }
+              persistEditorLevels(nextLevels);
+              selectEditorLevel(nextLevels[0]);
+              setEditorMessage("Pálya törölve.");
+            }}
+            onSetEditorTool={setEditorTool}
+            onSetEditorLevelName={(value) => setEditorLevel((current) => ({ ...current, name: value }))}
+            onSetEditorLevelId={(value) => setEditorLevel((current) => ({ ...current, id: value }))}
+            onSetEditorLevelPath={(value) => setEditorLevel((current) => ({ ...current, path: value }))}
+            onSetEditorLevelTimeLeft={(value) => setEditorLevel((current) => ({ ...current, timeLeft: value }))}
+            onSetEditorLevelMaxBombs={(value) => setEditorLevel((current) => ({ ...current, maxActiveBombs: value }))}
+            onEditorCellPointerDown={(x, y, event) => handleEditorCellPointerDown(x, y, event)}
+            onEditorCellPointerEnter={handleEditorCellPointerEnter}
+            onEditorCellPointerUp={handleEditorCellPointerUp}
+            onExportLevel={handleExportLevel}
+            onExportLevelsConfig={handleExportLevelsConfig}
+            onImportLevel={handleImportLevel}
+            onImportLevelsConfig={handleImportLevelsConfig}
+            controlBindings={controlBindings}
+            pendingControlAction={pendingControlAction}
+            controlMessage={controlMessage}
+            onBeginKeyCapture={beginKeyCapture}
+            onApplyPreset={applyPreset}
+          />
+        ) : (
+          <GameView
+            gameState={gameState}
+            board={board}
+            bombSet={bombSet}
+            enemySet={enemySet}
+            deadEnemySet={deadEnemySet}
+            blastSet={blastSet}
+            powerUpKey={powerUpKey}
+            exitKey={exitKey}
+            allEnemiesCleared={allEnemiesCleared}
+            exitBlink={exitBlink}
+            showResetOverlay={showResetOverlay}
+            onWinAction={handleWinAction}
+            onResetRequest={handleResetRequest}
+            onResetConfirm={handleResetConfirm}
+            onResetCancel={handleResetCancel}
+            onTogglePause={handleTogglePause}
+            onMove={handleMove}
+            onPlaceBomb={handlePlaceBomb}
+          />
         )}
-        {showResetOverlay && (
-          <div className="overlay" role="dialog" aria-modal="true" aria-label="Reset confirmation">
-            <h2>Újrakezdés?</h2>
-            <p>A mentett állapot törlődik, és új játék kezdődik.</p>
-            <div className="overlay-actions">
-              <button type="button" onClick={handleResetConfirm}>
-                Igen
-              </button>
-              <button type="button" onClick={handleResetCancel}>
-                Mégsem
-              </button>
-            </div>
-          </div>
-        )}
-        <div className="mobile-controls" aria-label="Mobile controls">
-          <button type="button" className="control-button" onClick={() => handleMove("up")}>
-            ↑
-          </button>
-          <div className="control-row">
-            <button type="button" className="control-button" onClick={() => handleMove("left")}>
-              ←
-            </button>
-            <button type="button" className="control-button bomb-button" onClick={handlePlaceBomb}>
-              💣
-            </button>
-            <button type="button" className="control-button" onClick={() => handleMove("right")}>
-              →
-            </button>
-          </div>
-          <button type="button" className="control-button" onClick={() => handleMove("down")}>
-            ↓
-          </button>
-        </div>
-        <div className="board" role="grid" aria-label="Bomberman board">
-          {board.map((row, y) =>
-            row.map((cell, x) => {
-              const isPlayer = gameState.player.x === x && gameState.player.y === y;
-              const bombHere = gameState.bombs.some((bomb) => bomb.x === x && bomb.y === y);
-              const powerUpHere = gameState.powerUp?.x === x && gameState.powerUp?.y === y;
-              const enemyHere = gameState.enemies.some((enemy) => enemy.alive && enemy.x === x && enemy.y === y);
-              const deadEnemyHere = (gameState.deadEnemyRemains ?? []).some((enemy) => enemy.x === x && enemy.y === y);
-              const blastHere = (gameState.explosions ?? []).some((blast) => blast.x === x && blast.y === y);
-              const exitHere = gameState.exit?.x === x && gameState.exit?.y === y;
-              const isExitActive = exitHere && gameState.status === "playing" && gameState.enemies.every((enemy) => !enemy.alive);
-              const cellClass = isPlayer
-                ? "cell player"
-                : bombHere
-                  ? "cell bomb"
-                  : deadEnemyHere
-                    ? "cell dead"
-                    : enemyHere
-                      ? "cell enemy"
-                      : blastHere
-                        ? "cell blast"
-                        : isExitActive && exitBlink
-                          ? "cell exit"
-                          : powerUpHere
-                            ? "cell powerup"
-                            : `cell ${cell}`;
-
-              return <div key={`${x}-${y}`} className={cellClass} aria-label={`cell-${x}-${y}`} />;
-            })
-          )}
-        </div>
       </main>
     </div>
   );
