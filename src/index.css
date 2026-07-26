@@ -5,9 +5,11 @@ html, body, #root {
 
 body {
   font-family: system-ui, sans-serif;
-  background: #111;
+  background: #0d0d0d;
   color: #eee;
 }
+
+/* --- Layout --- */
 
 .app-shell {
   display: flex;
@@ -22,6 +24,8 @@ main {
   width: 100%;
 }
 
+/* --- Buttons --- */
+
 .mode-switcher {
   display: flex;
   gap: 8px;
@@ -35,16 +39,27 @@ main {
   border: 0;
   border-radius: 999px;
   padding: 8px 12px;
-  background: #2563eb;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: white;
   cursor: pointer;
+  box-shadow: 0 0 6px #1e3a8a;
+  transition: transform 0.1s;
+}
+
+.mode-switcher button:hover,
+.tool-palette button:hover,
+.editor-actions button:hover {
+  transform: scale(1.05);
 }
 
 .mode-switcher button.active,
 .tool-palette button.active,
 .control-binding-row button.active {
-  background: #16a34a;
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  box-shadow: 0 0 6px #14532d;
 }
+
+/* --- HUD --- */
 
 .hud {
   display: flex;
@@ -54,61 +69,128 @@ main {
   font-weight: 600;
 }
 
+/* --- Board --- */
+
 .board {
   position: relative;
   display: grid;
   grid-template-columns: repeat(11, 28px);
-  gap: 2px;
-  padding: 8px;
-  background: #1f1f1f;
-  border-radius: 8px;
+  gap: 1px;
+  padding: 0;
+  background: #1a1a1a;
+  border-radius: 10px;
+  box-shadow: 0 0 2px #000;
   width: fit-content;
 }
+
+/* --- Base cell --- */
 
 .cell {
   width: 28px;
   height: 28px;
-  border-radius: 4px;
+  border-radius: 1px;
   background: #2f2f2f;
+  box-shadow: inset 0 0 1px #00000088;
+  transition: background 0.15s;
 }
 
+/* --- Wall --- */
+
 .cell.wall {
-  background: #4b5563;
+  background-image: url("@assets/images/Brickwall6_Texture.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 2px #000000aa;
 }
+
+/* --- Breakable wall --- */
 
 .cell.breakable {
   background: #c0845a;
+  box-shadow: inset 0 0 4px #00000055;
+  background-image: url('data:image/svg+xml;utf8,\
+<svg width="28" height="28" xmlns="http://www.w3.org/2000/svg">\
+<path d="M4 20 L14 10 L24 20" stroke="%23a1623a" stroke-width="2" fill="none"/>\
+</svg>');
 }
+
+/* --- Player --- */
 
 .cell.player {
-  background: #22c55e;
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 4px #22c55e;
+  }
 }
+
+/* --- Bomb --- */
 
 .cell.bomb {
-  background: #f59e0b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  background: #2f2f2f;
+  &::before {
+    content: "💣";
+    scale: 1.6;
+  }
 }
+
+
+
+/* --- Power-up --- */
 
 .cell.powerup {
-  background: #38bdf8;
+  background: radial-gradient(circle, #7dd3fc, #0ea5e9);
+  box-shadow: 0 0 5px #7dd3fc;
 }
 
+/* --- Enemy --- */
+
 .cell.enemy {
-  background: #ef4444;
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 4px #b91c1c;
+  }
 }
+
+/* --- Dead cell --- */
 
 .cell.dead {
   background: #000;
+  box-shadow: inset 0 0 1px #000;
 }
+
+/* --- Blast --- */
 
 .cell.blast {
-  background: #fb923c;
-  box-shadow: inset 0 0 0 2px #fff7ed;
+  background: radial-gradient(circle, #ffe08a, #fb923c);
+  box-shadow: 0 0 1px #ffdd99, inset 0 0 4px #fff7ed;
 }
 
+/* --- Exit / Portal --- */
+
 .cell.exit {
-  background: #38bdf8;
-  box-shadow: 0 0 0 2px #e0f2fe, 0 0 12px #38bdf8;
+  background: radial-gradient(circle, #a5f3fc, #38bdf8);
+  box-shadow: 0 0 14px #38bdf8, inset 0 0 4px #ffffffaa;
 }
+
+/* --- Mobile controls --- */
 
 .mobile-controls {
   display: flex;
@@ -129,12 +211,18 @@ main {
   border-radius: 12px;
   font-size: 22px;
   font-weight: 700;
+  background: linear-gradient(135deg, #374151, #1f2937);
+  color: #eee;
+  box-shadow: inset 0 0 4px #000000aa;
 }
 
 .bomb-button {
   width: 56px;
-  background: #f59e0b;
+  background: radial-gradient(circle, #fbbf24, #b45309);
+  box-shadow: 0 0 10px #f59e0b;
 }
+
+/* --- Overlay --- */
 
 .overlay {
   position: absolute;
@@ -150,6 +238,8 @@ main {
   z-index: 1;
 }
 
+/* --- Editor panel --- */
+
 .editor-panel {
   display: flex;
   flex-direction: column;
@@ -161,46 +251,7 @@ main {
   border: 1px solid #2f2f2f;
 }
 
-.editor-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.editor-controls label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-weight: 600;
-}
-
-.editor-controls select,
-.editor-controls input {
-  border-radius: 8px;
-  border: 1px solid #4b5563;
-  padding: 6px 8px;
-}
-
-.tool-palette,
-.editor-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.upload-button {
-  display: inline-flex;
-  align-items: center;
-  position: relative;
-  overflow: hidden;
-}
-
-.upload-button input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
+/* --- Editor board --- */
 
 .editor-board {
   display: grid;
@@ -219,14 +270,24 @@ main {
   border-radius: 4px;
   padding: 0;
   background: #2f2f2f;
+  box-shadow: inset 0 0 4px #00000088;
 }
 
 .cell-editor.wall {
-  background: #4b5563;
+  background-image: url("@assets/images/Brickwall6_Texture.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 2px #000000aa;
 }
 
 .cell-editor.breakable {
   background: #c0845a;
+  box-shadow: inset 0 0 4px #00000055;
+  background-image: url('data:image/svg+xml;utf8,\
+<svg width="28" height="28" xmlns="http://www.w3.org/2000/svg">\
+<path d="M4 20 L14 10 L24 20" stroke="%23a1623a" stroke-width="2" fill="none"/>\
+</svg>');
 }
 
 .cell-editor.empty {
@@ -234,61 +295,44 @@ main {
 }
 
 .cell-editor.player {
-  background: #22c55e;
+  position: relative;
+  &::after {
+    content: "";
+    left: 0;
+    top: 0;
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 4px #22c55e;
+  }
 }
 
 .cell-editor.exit {
-  background: #38bdf8;
+  background: radial-gradient(circle, #a5f3fc, #38bdf8);
 }
 
 .cell-editor.powerup {
-  background: #eab308;
+  background: radial-gradient(circle, #fef08a, #eab308);
 }
 
 .cell-editor.enemy {
-  background: #ef4444;
+    position: relative;
+  &::after {
+    top: 0;
+    left: 0;
+    content: "";
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 4px #b91c1c;
+  }
 }
 
-.editor-message {
-  margin: 0;
-  color: #fde68a;
-}
-
-.controls-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 10px;
-  background: #222;
-  border: 1px solid #3a3a3a;
-}
-
-.controls-panel h3 {
-  margin: 0;
-}
-
-.controls-panel p {
-  margin: 0;
-  color: #d1d5db;
-}
-
-.controls-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(180px, 1fr));
-  gap: 8px 12px;
-}
-
-.control-binding-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.control-binding-row button {
-  min-width: 96px;
-}
+/* --- Responsive --- */
 
 @media (max-width: 900px) {
   .app-shell {
@@ -330,9 +374,5 @@ main {
 
   .bomb-button {
     width: 64px;
-  }
-
-  .controls-grid {
-    grid-template-columns: 1fr;
   }
 }
