@@ -110,7 +110,7 @@ export function AdminView({
         </div>
         {controlMessage && <p className="editor-message">{controlMessage}</p>}
       </section>
-      <div className="editor-controls">
+      <div className="editor-controls buttons">
         <label>
           Pálya lista
           <select
@@ -131,7 +131,7 @@ export function AdminView({
           Törlés
         </button>
       </div>
-      <div className="editor-controls">
+      <div className="editor-controls inputs">
         <label>
           Név
           <input value={editorLevel.name} onChange={(event) => onSetEditorLevelName(event.target.value)} />
@@ -201,7 +201,8 @@ export function AdminView({
           })
         )}
       </div>
-      <div className="editor-actions">
+      <div className="editor-action-group editor-action-group--online">
+        <p className="editor-action-group-title">Online mentés és betöltés</p>
         <button type="button" onClick={onSaveLevelOnline}>
           Pálya mentése online
         </button>
@@ -212,7 +213,8 @@ export function AdminView({
           Pálya törlése online
         </button>
       </div>
-      <div className="editor-actions">
+      <div className="editor-action-group editor-action-group--local">
+        <p className="editor-action-group-title">Lokális mentés és export</p>
         <button type="button" onClick={onExportLevel}>
           Szint export
         </button>
