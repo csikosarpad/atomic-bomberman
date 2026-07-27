@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { advanceToNextLevel, canMove, createInitialGameState, getAvailableLevels, hasNextLevel, loadGameStateFromStorage, movePlayer, placeBomb, saveCustomLevelsToStorage, saveGameStateToStorage, saveLevelsConfigToStorage, tickGame, togglePause } from "@game/engine";
+import { advanceToNextLevel, canMove, createInitialGameState, getAvailableLevels, hasNextLevel, loadGameStateFromStorage, movePlayer, placeBomb, restartCurrentLevel, saveCustomLevelsToStorage, saveGameStateToStorage, saveLevelsConfigToStorage, tickGame, togglePause } from "@game/engine";
 
 describe("game engine", () => {
   beforeEach(() => {
@@ -97,6 +97,35 @@ describe("game engine", () => {
     expect(exploded.board[1][2]).toBe("empty");
   });
 
+  it("stops explosion at a wall and does not render blast on wall tiles", () => {
+    const state = createInitialGameState();
+    state.board[1][2] = "wall";
+
+    const exploded = tickGame({
+      ...state,
+      bombs: [{ x: 1, y: 1, timer: 0, range: 3 }],
+      enemies: [],
+    });
+
+    const blastKeys = new Set(exploded.explosions.map((cell) => `${cell.x},${cell.y}`));
+    expect(blastKeys.has("2,1")).toBe(false);
+    expect(blastKeys.has("3,1")).toBe(false);
+  });
+
+  it("does not kill an enemy hidden behind a breakable wall", () => {
+    const state = createInitialGameState();
+    state.board[1][2] = "breakable";
+    state.enemies = [{ x: 3, y: 1, alive: true, trapped: false }];
+
+    const exploded = tickGame({
+      ...state,
+      bombs: [{ x: 1, y: 1, timer: 0, range: 3 }],
+    });
+
+    expect(exploded.board[1][2]).toBe("empty");
+    expect(exploded.enemies[0].alive).toBe(true);
+  });
+
   it("round-trips the game state through localStorage", () => {
     const state = createInitialGameState();
     const nextState = movePlayer(state, "right");
@@ -127,15 +156,20 @@ describe("game engine", () => {
 
     window.localStorage.setItem("atomic-bomberman-save-v1", JSON.stringify(legacyState));
     const restored = loadGameStateFromStorage();
+    const levels = getAvailableLevels();
+    const lastLevel = levels[levels.length - 1];
 
-    expect(restored?.levelIndex).toBe(3);
-    expect(restored?.exit).toEqual({ x: 5, y: 6 });
+    expect(restored?.levelIndex).toBe(levels.length - 1);
+    expect(restored?.exit).toEqual(lastLevel.exit);
   });
 
   it("adds custom levels from storage to the available level list", () => {
+    const initialCount = getAvailableLevels().length;
+    const customLevelId = "custom-level-test";
+
     saveCustomLevelsToStorage([
       {
-        id: "custom-level",
+        id: customLevelId,
         name: "Custom Level",
         timeLeft: 60,
         maxActiveBombs: 1,
@@ -149,8 +183,8 @@ describe("game engine", () => {
 
     const levels = getAvailableLevels();
 
-    expect(levels).toHaveLength(5);
-    expect(levels[4]).toMatchObject({ id: "custom-level", name: "Custom Level" });
+    expect(levels).toHaveLength(initialCount + 1);
+    expect(levels).toEqual(expect.arrayContaining([expect.objectContaining({ id: customLevelId, name: "Custom Level" })]));
   });
 
   it("stores and restores a full config payload with folder paths", () => {
@@ -200,6 +234,18 @@ describe("game engine", () => {
 
     expect(exploded.player.lives).toBe(2);
     expect(exploded.status).toBe("lost");
+  });
+
+  it("decrements lives and loses immediately when moving onto an enemy", () => {
+    const state = createInitialGameState();
+    state.enemies = [{ x: 2, y: 1, alive: true, trapped: false }];
+
+    const moved = movePlayer(state, "right");
+
+    expect(moved.player.x).toBe(2);
+    expect(moved.player.y).toBe(1);
+    expect(moved.player.lives).toBe(2);
+    expect(moved.status).toBe("lost");
   });
 
   it("moves enemies toward the player through walkable paths", () => {
@@ -255,6 +301,24 @@ describe("game engine", () => {
 
     expect(next.player.lives).toBe(5);
     expect(next.player.speed).toBe(2);
+  });
+
+  it("keeps the current lives when restarting the same level", () => {
+    const state = {
+      ...createInitialGameState(0),
+      score: 150,
+      player: { x: 4, y: 4, lives: 2, speed: 2 },
+      status: "lost" as const,
+    };
+
+    const restarted = restartCurrentLevel(state);
+
+    expect(restarted.levelIndex).toBe(0);
+    expect(restarted.player.lives).toBe(2);
+    expect(restarted.player.speed).toBe(2);
+    expect(restarted.player.x).toBe(1);
+    expect(restarted.player.y).toBe(1);
+    expect(restarted.score).toBe(150);
   });
 
   it("opens the exit once all enemies are cleared and wins when the player reaches it", () => {

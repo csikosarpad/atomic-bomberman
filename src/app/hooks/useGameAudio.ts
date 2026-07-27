@@ -167,22 +167,14 @@ export function useGameAudio(gameState: GameState): void {
     }
     previousExplosionSignatureRef.current = explosionSignature;
 
-    const previousEnemies = previousGameStateRef.current?.enemies ?? [];
-    const killedEnemies = gameState.enemies.filter((enemy) => {
-      if (enemy.alive) {
-        return false;
-      }
-
-      const priorEnemy = previousEnemies.find((previousEnemy) => previousEnemy.x === enemy.x && previousEnemy.y === enemy.y);
-      return priorEnemy?.alive === true;
-    });
-
-    if (killedEnemies.length > 0) {
+    const previousAliveEnemyCount = previousGameStateRef.current?.enemies.filter((enemy) => enemy.alive).length ?? 0;
+    const currentAliveEnemyCount = gameState.enemies.filter((enemy) => enemy.alive).length;
+    if (currentAliveEnemyCount < previousAliveEnemyCount) {
       playSound(deathSoundRef.current);
     }
 
     const previousPlayerLives = previousGameStateRef.current?.player.lives ?? gameState.player.lives;
-    if (previousPlayerLives > 0 && gameState.player.lives === 0) {
+    if (previousPlayerLives > gameState.player.lives) {
       playSound(playerDeathSoundRef.current);
     }
 

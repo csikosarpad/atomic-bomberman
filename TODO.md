@@ -1,5 +1,14 @@
 # Atomic Bomberman fejlesztési TODO
 
+## Játéklogika javítások (2026-07-27)
+- [x] Robbanás terjedésének javítása: a láng nem jelenik meg fal cellán, és nem halad át falon.
+- [x] Robbanás terjedésének javítása törhető falnál: a törhető fal cellát eléri és eltünteti, de mögé nem terjed tovább ugyanabban a robbanásban.
+- [x] Ellenségölés pontosítása: törhető fal mögött álló ellenség nem hal meg, ha nincs közvetlen robbanási útvonal.
+- [x] Játékos-ellenség ütközés javítása: a játékos nem tud büntetlenül áthaladni élő ellenségen.
+- [x] Életpont-logika javítása: halálkor csökken az életpont, és retry esetén a maradék élet megmarad.
+- [x] Power-up életnövelés ellenőrzése: élet adó power-up felvételekor +1 életpont.
+- [x] Regressziós tesztek bővítése a fenti hibákra.
+
 ## Projekt setup
 - [x] Vite + React 19 projekt inicializálása
 - [x] `pnpm` csomagkezelő kiválasztása és konfigurálása
@@ -14,7 +23,7 @@
 - [x] Bombák elhelyezése és robbanás logika
 - [x] Falak, ütközések és törhető blokkok kezelése
 - [x] Játékidő visszaszámlálás és pontszám kijelzése
-- [x] Életek kezelése (alap 3) és azonnali vereség első találatnál
+- [x] Életek kezelése (alap 3), halálkor életvesztés, és életpont megőrzése pályák között
 - [x] Egyszerre aktív bombák limitálása (alap 2), robbanás után újra lerakható
 - [x] Pause/Folytatás funkció (gomb + billentyű)
 

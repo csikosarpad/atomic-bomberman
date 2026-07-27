@@ -26,6 +26,15 @@ Ez a projekt egy klasszikus Atomic Bomberman játék React + Vite környezetben.
 - az admin felületen az online mentés/betöltés és a lokális export/import külön vizuális blokkokban jelenik meg
 - háromnyelvű felület: magyar, angol és német fordítási rendszer központi i18n modullal
 
+## Legutóbbi játékmenet-javítások
+
+- A robbanás terjedése pontosított: a láng nem rajzolódik falra, és falon nem halad át.
+- Törhető fal esetén a robbanás eléri és szétüti a falat, de nem öl a fal mögött ugyanabban a robbanásban.
+- Ellenség-találat megbízhatóbb: csak tényleges, akadálymentes robbanási útvonal esetén pusztul el az ellenség.
+- Játékos-ellenség közvetlen érintkezés javítva: az ellenségen való áthaladás helyett azonnali életvesztés történik.
+- Retry esetén a maradék életek megmaradnak (nem áll vissza automatikusan 3-ra), így az életpontok egy játékszakaszon át következetesek.
+- Hang visszajelzés pontosítása: ellenség-halál és játékos-életvesztés eseményeire stabilabb lejátszás.
+
 ## Fejlesztési irányok
 
 1. Vite + React 19 projekt inicializálása

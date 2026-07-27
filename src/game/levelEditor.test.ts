@@ -50,7 +50,7 @@ describe("level editor helpers", () => {
 
     const issues = validateLevel(normalizeEditorLevel(level as unknown as Partial<EditorLevelDraft>));
 
-    expect(issues).toEqual(expect.arrayContaining(["A játékos kezdőpozíció szükséges.", "A kijárat pozíciója szükséges."]));
+    expect(issues).toEqual(expect.arrayContaining(["playerMissing", "exitMissing", "enemyMissing"]));
   });
 
   it("normalizes folder paths and serializes them into a config payload", () => {

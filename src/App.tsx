@@ -7,7 +7,7 @@ import { ACTION_LABELS, formatKeyCode, loadControlBindings, normalizeControlBind
 import { deleteLevel as deleteLevelApi, listLevels, saveLevel } from "@/api/levels";
 import { getSettings, saveSettings } from "@/api/settings";
 import { useGameAudio } from "@app/hooks/useGameAudio";
-import { advanceToNextLevel, clearGameStateFromStorage, createInitialGameState, getAvailableLevels, hasNextLevel, loadGameStateFromStorage, movePlayer, placeBomb, saveCustomLevelsToStorage, saveGameStateToStorage, saveLevelsConfigToStorage, tickGame, toggleAudio, togglePause } from "@game/engine";
+import { advanceToNextLevel, clearGameStateFromStorage, createInitialGameState, getAvailableLevels, hasNextLevel, loadGameStateFromStorage, movePlayer, placeBomb, restartCurrentLevel, saveCustomLevelsToStorage, saveGameStateToStorage, saveLevelsConfigToStorage, tickGame, toggleAudio, togglePause } from "@game/engine";
 import { buildLayoutFromGrid, createInitialEditorLevel, normalizeEditorLevel, parseLevelsConfig, serializeLevelToJson, serializeLevelsConfigToJson, validateLevel, type EditorLevelDraft, type LevelValidationIssue } from "@game/levelEditor";
 
 type EditorTool = "wall" | "breakable" | "empty" | "player" | "exit" | "powerup" | "enemy";
@@ -326,7 +326,7 @@ function App() {
   };
 
   const handleResetConfirm = () => {
-    const freshState = createInitialGameState(gameState.levelIndex);
+    const freshState = gameState.player.lives > 0 ? restartCurrentLevel(gameState) : createInitialGameState(gameState.levelIndex);
     clearGameStateFromStorage();
     setGameState(freshState);
     setShowResetOverlay(false);

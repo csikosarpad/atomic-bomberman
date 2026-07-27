@@ -359,6 +359,19 @@ export function movePlayer(state: GameState, direction: "up" | "down" | "left" |
     ...state,
     player: { ...state.player, x: nextX, y: nextY },
   };
+
+  const playerMovedIntoEnemy = state.enemies.some((enemy) => enemy.alive && enemy.x === nextX && enemy.y === nextY);
+  if (playerMovedIntoEnemy) {
+    return {
+      ...nextState,
+      player: {
+        ...nextState.player,
+        lives: Math.max(0, nextState.player.lives - 1),
+      },
+      status: "lost",
+    };
+  }
+
   const status = deriveStatus(nextState, nextState.player);
 
   if (nextState.powerUp?.x === nextX && nextState.powerUp?.y === nextY) {
@@ -418,9 +431,14 @@ function getBlastCells(state: GameState, x: number, y: number, range: number): E
         break;
       }
 
+      const targetCell = state.board[nextY][nextX];
+      if (targetCell === "wall") {
+        break;
+      }
+
       cells.push({ x: nextX, y: nextY });
 
-      if (state.board[nextY][nextX] === "wall") {
+      if (targetCell === "breakable") {
         break;
       }
     }
@@ -447,7 +465,10 @@ export function tickGame(state: GameState): GameState {
   const nextBombs = tickingBombs.filter((bomb) => bomb.timer > 0);
 
   const explodingBombs = tickingBombs.filter((bomb) => bomb.timer <= 0);
-  const explosionCells = explodingBombs.flatMap((bomb) => getBlastCells(state, bomb.x, bomb.y, bomb.range));
+  const rawExplosionCells = explodingBombs.flatMap((bomb) => getBlastCells(state, bomb.x, bomb.y, bomb.range));
+  const explosionCells = rawExplosionCells.filter(
+    (cell, index, cells) => cells.findIndex((candidate) => candidate.x === cell.x && candidate.y === cell.y) === index
+  );
 
   const board = state.board.map((row) => [...row]);
   explosionCells.forEach(({ x, y }) => {
@@ -457,6 +478,7 @@ export function tickGame(state: GameState): GameState {
   });
 
   const aliveEnemies = state.enemies.filter((enemy) => enemy.alive);
+  const playerCaughtByEnemyBeforeMove = aliveEnemies.some((enemy) => enemy.x === state.player.x && enemy.y === state.player.y);
   const blastedEnemies = aliveEnemies.filter((enemy) => explosionCells.some(({ x, y }) => enemy.x === x && enemy.y === y));
   const survivors = aliveEnemies.filter((enemy) => !blastedEnemies.some((blastedEnemy) => blastedEnemy.x === enemy.x && blastedEnemy.y === enemy.y));
   const movedEnemies = survivors.map((enemy) => moveEnemy(state, enemy));
@@ -472,8 +494,8 @@ export function tickGame(state: GameState): GameState {
   const scoreGain = explosionCells.filter(({ x, y }) => state.board[y][x] === "breakable").length;
   const nextScore = state.score + scoreGain;
   const playerHit = explosionCells.some(({ x, y }) => state.player.x === x && state.player.y === y);
-  const playerCaughtByEnemy = movedEnemies.some((enemy) => enemy.x === state.player.x && enemy.y === state.player.y);
-  const playerDefeatedThisTick = playerHit || playerCaughtByEnemy;
+  const playerCaughtByEnemyAfterMove = movedEnemies.some((enemy) => enemy.x === state.player.x && enemy.y === state.player.y);
+  const playerDefeatedThisTick = playerHit || playerCaughtByEnemyBeforeMove || playerCaughtByEnemyAfterMove;
   const nextPlayer = playerDefeatedThisTick ? { ...state.player, lives: Math.max(0, state.player.lives - 1) } : state.player;
 
   const nextEnemies = enemies.map((enemy) => {
@@ -494,10 +516,15 @@ export function tickGame(state: GameState): GameState {
     nextStatus = "won";
   }
 
-  const deadEnemyRemains = [
-    ...nextDeadEnemyRemains,
-    ...blastedEnemies.map((enemy) => ({ x: enemy.x, y: enemy.y, ttl: DEAD_REMAIN_TTL })),
-  ].filter((cell, index, cells) => cells.findIndex((candidate) => candidate.x === cell.x && candidate.y === cell.y) === index);
+  const previousDeadEnemyPositions = new Set(state.enemies.filter((enemy) => !enemy.alive).map((enemy) => `${enemy.x},${enemy.y}`));
+  const newlyDeadEnemyRemains = nextEnemies
+    .filter((enemy) => !enemy.alive)
+    .filter((enemy) => !previousDeadEnemyPositions.has(`${enemy.x},${enemy.y}`))
+    .map((enemy) => ({ x: enemy.x, y: enemy.y, ttl: DEAD_REMAIN_TTL }));
+
+  const deadEnemyRemains = [...nextDeadEnemyRemains, ...newlyDeadEnemyRemains].filter(
+    (cell, index, cells) => cells.findIndex((candidate) => candidate.x === cell.x && candidate.y === cell.y) === index
+  );
 
   return {
     ...state,
@@ -662,6 +689,21 @@ export function advanceToNextLevel(state: GameState): GameState {
     score: state.score,
     player: {
       ...nextState.player,
+      lives: state.player.lives,
+      speed: state.player.speed,
+    },
+  };
+}
+
+export function restartCurrentLevel(state: GameState): GameState {
+  const restarted = createInitialGameState(state.levelIndex);
+
+  return {
+    ...restarted,
+    score: state.score,
+    audioEnabled: state.audioEnabled,
+    player: {
+      ...restarted.player,
       lives: state.player.lives,
       speed: state.player.speed,
     },
