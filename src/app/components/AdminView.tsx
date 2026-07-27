@@ -1,6 +1,7 @@
 import type { ChangeEvent, PointerEvent } from "react";
 import type { EditorLevelDraft } from "@game/levelEditor";
 import { ACTION_LABELS, DEFAULT_CONTROL_BINDINGS, formatKeyCode, type ControlAction, type ControlBindings, WASD_CONTROL_BINDINGS } from "@app/controls";
+import type { TranslationSet } from "@app/i18n";
 
 type EditorTool = "wall" | "breakable" | "empty" | "player" | "exit" | "powerup" | "enemy";
 
@@ -37,6 +38,7 @@ interface AdminViewProps {
   onApplyPreset: (preset: ControlBindings, name: string) => void;
   onSaveControlsOnline: () => void;
   onLoadControlsOnline: () => void;
+  t: (key: keyof TranslationSet, values?: Record<string, string | number>) => string;
 }
 
 export function AdminView({
@@ -72,37 +74,35 @@ export function AdminView({
   onApplyPreset,
   onSaveControlsOnline,
   onLoadControlsOnline,
+  t,
 }: AdminViewProps) {
   return (
     <section className="editor-panel" aria-label="Level editor">
-      <h2>Admin felület</h2>
-      <p>Pályák és alap beállítások kezelése.</p>
+      <h2>{t("adminTitle")}</h2>
+      <p>{t("adminSubtitle")}</p>
+
       <section className="controls-panel" aria-label="Controls configuration">
-        <h3>Billentyűzet vezérlés</h3>
-        <p>Konfiguráld az irányítást és a bomba gombot. Elérhető preset: Nyilak vagy WASD.</p>
+        <h3>{t("controlsTitle")}</h3>
+        <p>{t("controlsSubtitle")}</p>
         <div className="editor-actions">
-          <button type="button" onClick={() => onApplyPreset(DEFAULT_CONTROL_BINDINGS, "Nyilak")}>
-            Nyilak preset
+          <button type="button" onClick={() => onApplyPreset(DEFAULT_CONTROL_BINDINGS, t("arrowsPreset"))}>
+            {t("arrowsPreset")}
           </button>
-          <button type="button" onClick={() => onApplyPreset(WASD_CONTROL_BINDINGS, "WASD")}>
-            WASD preset
+          <button type="button" onClick={() => onApplyPreset(WASD_CONTROL_BINDINGS, t("wasdPreset"))}>
+            {t("wasdPreset")}
           </button>
           <button type="button" onClick={onSaveControlsOnline}>
-            Vezérlés mentése online
+            {t("controlsSaveOnline")}
           </button>
           <button type="button" onClick={onLoadControlsOnline}>
-            Vezérlés betöltése online
+            {t("controlsLoadOnline")}
           </button>
         </div>
         <div className="controls-grid">
           {(Object.keys(ACTION_LABELS) as ControlAction[]).map((action) => (
             <div key={action} className="control-binding-row">
               <span>{ACTION_LABELS[action]}</span>
-              <button
-                type="button"
-                className={pendingControlAction === action ? "active" : ""}
-                onClick={() => onBeginKeyCapture(action)}
-              >
+              <button type="button" className={pendingControlAction === action ? "active" : ""} onClick={() => onBeginKeyCapture(action)}>
                 {formatKeyCode(controlBindings[action])}
               </button>
             </div>
@@ -110,13 +110,11 @@ export function AdminView({
         </div>
         {controlMessage && <p className="editor-message">{controlMessage}</p>}
       </section>
-      <div className="editor-controls">
+
+      <div className="editor-controls buttons">
         <label>
-          Pálya lista
-          <select
-            value={editorLevels.some((level) => level.id === selectedLevelId) ? selectedLevelId : editorLevel.id}
-            onChange={(event) => onSelectLevelById(event.target.value)}
-          >
+          {t("levelListLabel")}
+          <select value={editorLevels.some((level) => level.id === selectedLevelId) ? selectedLevelId : editorLevel.id} onChange={(event) => onSelectLevelById(event.target.value)}>
             {editorLevels.map((level) => (
               <option key={level.id} value={level.id}>
                 {level.name} ({level.id})
@@ -125,15 +123,16 @@ export function AdminView({
           </select>
         </label>
         <button type="button" onClick={onCreateLevel}>
-          Új pálya
+          {t("newLevel")}
         </button>
         <button type="button" onClick={onDeleteLevel}>
-          Törlés
+          {t("delete")}
         </button>
       </div>
-      <div className="editor-controls">
+
+      <div className="editor-controls inputs">
         <label>
-          Név
+          {t("name")}
           <input value={editorLevel.name} onChange={(event) => onSetEditorLevelName(event.target.value)} />
         </label>
         <label>
@@ -141,34 +140,36 @@ export function AdminView({
           <input value={editorLevel.id} onChange={(event) => onSetEditorLevelId(event.target.value)} />
         </label>
         <label>
-          Útvonal
+          {t("path")}
           <input value={editorLevel.path} onChange={(event) => onSetEditorLevelPath(event.target.value)} />
         </label>
         <label>
-          Idő
+          {t("time")}
           <input type="number" value={editorLevel.timeLeft} onChange={(event) => onSetEditorLevelTimeLeft(Number(event.target.value))} />
         </label>
         <label>
-          Max bombák
+          {t("maxBombs")}
           <input type="number" value={editorLevel.maxActiveBombs} onChange={(event) => onSetEditorLevelMaxBombs(Number(event.target.value))} />
         </label>
       </div>
-      <div className="tool-palette" role="toolbar" aria-label="Editor tools">
+
+      <div className="tool-palette" role="toolbar" aria-label={t("toolsAria")}>
         {[
-          ["wall", "Fal"],
-          ["breakable", "Törhető"],
-          ["empty", "Üres"],
-          ["player", "Játékos"],
-          ["exit", "Kijárat"],
-          ["powerup", "Power-up"],
-          ["enemy", "Ellenség"],
+          ["wall", t("toolWall")],
+          ["breakable", t("toolBreakable")],
+          ["empty", t("toolEmpty")],
+          ["player", t("toolPlayer")],
+          ["exit", t("toolExit")],
+          ["powerup", t("toolPowerUp")],
+          ["enemy", t("toolEnemy")],
         ].map(([tool, label]) => (
           <button key={tool} type="button" className={editorTool === tool ? "active" : ""} onClick={() => onSetEditorTool(tool as EditorTool)}>
             {label}
           </button>
         ))}
       </div>
-      <div className="editor-board" role="grid" aria-label="Editor board">
+
+      <div className="editor-board" role="grid" aria-label={t("levelEditorAria")}>
         {editorLevel.layout.map((row, y) =>
           row.split("").map((cell, x) => {
             const isPlayer = editorLevel.player.x === x && editorLevel.player.y === y;
@@ -201,36 +202,41 @@ export function AdminView({
           })
         )}
       </div>
-      <div className="editor-actions">
+
+      <div className="editor-action-group editor-action-group--online">
+        <p className="editor-action-group-title">{t("onlineGroupTitle")}</p>
         <button type="button" onClick={onSaveLevelOnline}>
-          Pálya mentése online
+          {t("levelSaveOnline")}
         </button>
         <button type="button" onClick={onLoadLevelsOnline}>
-          Pályák betöltése online
+          {t("levelsLoadOnline")}
         </button>
         <button type="button" onClick={onDeleteLevelOnline}>
-          Pálya törlése online
+          {t("levelDeleteOnline")}
         </button>
       </div>
-      <div className="editor-actions">
+
+      <div className="editor-action-group editor-action-group--local">
+        <p className="editor-action-group-title">{t("localGroupTitle")}</p>
         <button type="button" onClick={onExportLevel}>
-          Szint export
+          {t("exportLevel")}
         </button>
         <button type="button" onClick={onExportLevelsConfig}>
-          Config export
+          {t("exportLevelsConfig")}
         </button>
         <button type="button" onClick={onExportOnlineLevelsConfig}>
-          Online config export
+          {t("exportOnlineLevelsConfig")}
         </button>
         <label className="upload-button">
-          Szint import
+          {t("importLevel")}
           <input type="file" accept="application/json" onChange={onImportLevel} />
         </label>
         <label className="upload-button">
-          Config import
+          {t("importLevelsConfig")}
           <input type="file" accept="application/json" onChange={onImportLevelsConfig} />
         </label>
       </div>
+
       {editorMessage && <p className="editor-message">{editorMessage}</p>}
     </section>
   );

@@ -130,6 +130,7 @@ A backendben minden szerveroldali logika itt maradjon, a frontendből csak API k
 - beállításmentés
 - listázás/betöltés/törlés
 - később auth és verziózás
+- az admin felületen az online mentés/betöltés és a lokális export/import külön vizuális blokkokban jelenik meg
 
 ## Jelenlegi API állapot
 

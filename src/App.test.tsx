@@ -7,14 +7,14 @@ describe("App", () => {
     render(<App />);
 
     expect(screen.getByText(/Atomic Bomberman/i)).toBeInTheDocument();
-    expect(screen.getByText(/React \+ Vite játékszkenner projekt indul/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Játék/i })).toBeInTheDocument();
+    expect(screen.getByText(/React \+ Vite game sandbox project starting up/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Game/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Admin/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Mobile controls/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Pályaszerkesztő/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Level editor/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Admin/i }));
-    expect(screen.getByText(/Billentyűzet vezérlés/i)).toBeInTheDocument();
+    expect(screen.getByText(/Keyboard controls/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /WASD preset/i })).toBeInTheDocument();
   });
 });

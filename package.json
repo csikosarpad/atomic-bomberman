@@ -2,13 +2,7 @@
   "name": "atomic-bomberman",
   "private": true,
   "version": "0.0.1",
-  "packageManager": "pnpm@11.9.0",
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@swc/core",
-      "esbuild"
-    ]
-  },
+  "packageManager": "pnpm@10.26.0",
   "type": "module",
   "scripts": {
     "sync:levels-config": "node scripts/sync-levels-config.mjs",

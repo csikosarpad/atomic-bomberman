@@ -19,6 +19,14 @@ export interface EditorValidationIssue {
   message: string;
 }
 
+export type LevelValidationIssue =
+  | "emptyLayout"
+  | "minSize"
+  | "rowLength"
+  | "playerMissing"
+  | "exitMissing"
+  | "enemyMissing";
+
 export function buildLayoutFromGrid(grid: EditorCell[][]): string[] {
   return grid.map((row) => row.join(""));
 }
@@ -86,34 +94,34 @@ export function parseLevelsConfig(payload: string): { levels: EditorLevelDraft[]
   };
 }
 
-export function validateLevel(level: EditorLevelDraft): string[] {
-  const issues: string[] = [];
+export function validateLevel(level: EditorLevelDraft): LevelValidationIssue[] {
+  const issues: LevelValidationIssue[] = [];
 
   if (!level.layout.length) {
-    issues.push("A pálya legalább egy sorból kell álljon.");
+    issues.push("emptyLayout");
   }
 
   const width = level.layout[0]?.length ?? 0;
   const height = level.layout.length;
 
   if (width < 3 || height < 3) {
-    issues.push("A pálya legalább 3x3 méretű legyen.");
+    issues.push("minSize");
   }
 
   if (level.layout.some((row) => row.length !== width)) {
-    issues.push("Minden sor ugyanannyi oszlopból álljon.");
+    issues.push("rowLength");
   }
 
   if (level.player.x < 0 || level.player.y < 0 || level.player.x >= width || level.player.y >= height) {
-    issues.push("A játékos kezdőpozíció szükséges.");
+    issues.push("playerMissing");
   }
 
   if (level.exit.x < 0 || level.exit.y < 0 || level.exit.x >= width || level.exit.y >= height) {
-    issues.push("A kijárat pozíciója szükséges.");
+    issues.push("exitMissing");
   }
 
   if (level.enemies.length === 0) {
-    issues.push("Legalább egy ellenség legyen a pályán.");
+    issues.push("enemyMissing");
   }
 
   return issues;

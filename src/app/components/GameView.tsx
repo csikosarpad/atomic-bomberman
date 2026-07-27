@@ -1,5 +1,6 @@
 import { hasNextLevel, type CellType, type GameState } from "@game/engine";
 import { resolveCellClass, toCellKey } from "@app/board";
+import type { TranslationSet } from "@app/i18n";
 
 interface GameViewProps {
   gameState: GameState;
@@ -20,6 +21,7 @@ interface GameViewProps {
   onTogglePause: () => void;
   onMove: (direction: "up" | "down" | "left" | "right") => void;
   onPlaceBomb: () => void;
+  t: (key: keyof TranslationSet, values?: Record<string, string | number>) => string;
 }
 
 export function GameView({
@@ -41,48 +43,49 @@ export function GameView({
   onTogglePause,
   onMove,
   onPlaceBomb,
+  t,
 }: GameViewProps) {
   return (
     <>
       {(gameState.status === "won" || gameState.status === "lost") && (
         <div className="overlay" role="status" aria-live="polite">
-          <h2>{gameState.status === "won" ? "Győztél!" : "Vesztettél!"}</h2>
-          <p>{gameState.status === "won" ? "Elérted a kijáratot." : "A bomba, egy szörny vagy az idő elvitt."}</p>
+          <h2>{gameState.status === "won" ? t("wonTitle") : t("lostTitle")}</h2>
+          <p>{gameState.status === "won" ? t("wonMessage") : t("lostMessage")}</p>
           {gameState.status === "won" ? (
             <button type="button" onClick={onWinAction}>
-              {hasNextLevel(gameState) ? "Következő szint" : "Új játék"}
+              {hasNextLevel(gameState) ? t("nextLevel") : t("newGame")}
             </button>
           ) : (
             <button type="button" onClick={onResetRequest}>
-              Újrapróbálás
+              {t("retry")}
             </button>
           )}
         </div>
       )}
       {gameState.status === "paused" && (
         <div className="overlay" role="status" aria-live="polite">
-          <h2>Szünet</h2>
-          <p>A játék megállítva. Nyomj P-t vagy Resume gombot a folytatáshoz.</p>
+          <h2>{t("pausedTitle")}</h2>
+          <p>{t("pausedMessage")}</p>
           <button type="button" onClick={onTogglePause}>
-            Folytatás
+            {t("continue")}
           </button>
         </div>
       )}
       {showResetOverlay && (
         <dialog className="overlay" open aria-label="Reset confirmation">
-          <h2>Újrakezdés?</h2>
-          <p>A mentett állapot törlődik, és új játék kezdődik.</p>
+          <h2>{t("resetConfirmTitle")}</h2>
+          <p>{t("resetConfirmMessage")}</p>
           <div className="overlay-actions">
             <button type="button" onClick={onResetConfirm}>
-              Igen
+              {t("yes")}
             </button>
             <button type="button" onClick={onResetCancel}>
-              Mégsem
+              {t("no")}
             </button>
           </div>
         </dialog>
       )}
-      <div className="mobile-controls" aria-label="Mobile controls">
+      <div className="mobile-controls" aria-label={t("mobileControlsLabel")}>
         <button type="button" className="control-button" onClick={() => onMove("up")}>
           ↑
         </button>
@@ -101,7 +104,7 @@ export function GameView({
           ↓
         </button>
       </div>
-      <div className="board" role="grid" aria-label="Bomberman board">
+      <div className="board" role="grid" aria-label={t("gameBoardLabel")}>
         {board.map((row, y) =>
           row.map((cell, x) => {
             const positionKey = toCellKey(x, y);

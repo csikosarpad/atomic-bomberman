@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AdminView } from "@app/components/AdminView";
 import { GameView } from "@app/components/GameView";
+import { createT, getLanguageOptions, loadLanguage, saveLanguage, type Language } from "@app/i18n";
 import { toCellKey } from "@app/board";
 import { ACTION_LABELS, formatKeyCode, loadControlBindings, normalizeControlBindings, saveControlBindings, toDirectionByCode, type ControlAction, type ControlBindings } from "@app/controls";
 import { deleteLevel as deleteLevelApi, listLevels, saveLevel } from "@/api/levels";
 import { getSettings, saveSettings } from "@/api/settings";
 import { useGameAudio } from "@app/hooks/useGameAudio";
 import { advanceToNextLevel, clearGameStateFromStorage, createInitialGameState, getAvailableLevels, hasNextLevel, loadGameStateFromStorage, movePlayer, placeBomb, saveCustomLevelsToStorage, saveGameStateToStorage, saveLevelsConfigToStorage, tickGame, toggleAudio, togglePause } from "@game/engine";
-import { buildLayoutFromGrid, createInitialEditorLevel, normalizeEditorLevel, parseLevelsConfig, serializeLevelToJson, serializeLevelsConfigToJson, validateLevel, type EditorLevelDraft } from "@game/levelEditor";
+import { buildLayoutFromGrid, createInitialEditorLevel, normalizeEditorLevel, parseLevelsConfig, serializeLevelToJson, serializeLevelsConfigToJson, validateLevel, type EditorLevelDraft, type LevelValidationIssue } from "@game/levelEditor";
 
 type EditorTool = "wall" | "breakable" | "empty" | "player" | "exit" | "powerup" | "enemy";
 const CONTROL_SETTINGS_KEY = "controls.default";
+const LANGUAGE_STORAGE_KEY = "atomic-bomberman-language-v1";
 
 function isEditableEventTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -50,7 +52,49 @@ function toEditorLevelFromApiItem(item: unknown): EditorLevelDraft | null {
   });
 }
 
+function loadSavedLanguage(): Language {
+  if (typeof window === "undefined") {
+    return loadLanguage();
+  }
+
+  const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+  if (saved === "hu" || saved === "en" || saved === "de") {
+    return saved;
+  }
+
+  return loadLanguage();
+}
+
+function saveSavedLanguage(language: Language): void {
+  saveLanguage(language);
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+}
+
+function translateValidationIssue(t: ReturnType<typeof createT>, issue: LevelValidationIssue): string {
+  switch (issue) {
+    case "emptyLayout":
+      return t("validationEmptyLayout");
+    case "minSize":
+      return t("validationMinSize");
+    case "rowLength":
+      return t("validationRowLength");
+    case "playerMissing":
+      return t("validationPlayerMissing");
+    case "exitMissing":
+      return t("validationExitMissing");
+    case "enemyMissing":
+      return t("validationEnemyMissing");
+    default:
+      return t("messageCouldNotReadFile");
+  }
+}
+
 function App() {
+  const [language, setLanguage] = useState<Language>(() => loadSavedLanguage());
   const [gameState, setGameState] = useState(() => loadGameStateFromStorage() ?? createInitialGameState());
   useGameAudio(gameState);
 
@@ -68,6 +112,7 @@ function App() {
   const [editorMessage, setEditorMessage] = useState<string>("");
   const isPaintingRef = useRef(false);
   const directionByCode = useMemo(() => toDirectionByCode(controlBindings), [controlBindings]);
+  const t = useMemo(() => createT(language), [language]);
 
   useEffect(() => {
     const stopPainting = () => {
@@ -90,6 +135,10 @@ function App() {
   useEffect(() => {
     saveControlBindings(controlBindings);
   }, [controlBindings]);
+
+  useEffect(() => {
+    saveSavedLanguage(language);
+  }, [language]);
 
   useEffect(() => {
     let isDisposed = false;
@@ -181,7 +230,7 @@ function App() {
 
         if (event.code === "Escape") {
           setPendingControlAction(null);
-          setControlMessage("Billentyűkiosztás rögzítése megszakítva.");
+          setControlMessage(t("messageKeyCaptureCancelled"));
           return;
         }
 
@@ -190,7 +239,7 @@ function App() {
         });
 
         if (duplicateAction) {
-          setControlMessage(`A ${formatKeyCode(event.code)} már hozzá van rendelve: ${ACTION_LABELS[duplicateAction[0]]}.`);
+          setControlMessage(t("messageKeyAlreadyUsed", { action: ACTION_LABELS[duplicateAction[0]] }));
           return;
         }
 
@@ -199,7 +248,7 @@ function App() {
           [pendingControlAction]: event.code,
         }));
         setPendingControlAction(null);
-        setControlMessage(`${ACTION_LABELS[pendingControlAction]}: ${formatKeyCode(event.code)} beállítva.`);
+        setControlMessage(t("messageKeySet", { action: ACTION_LABELS[pendingControlAction], key: formatKeyCode(event.code) }));
         return;
       }
 
@@ -399,7 +448,7 @@ function App() {
   const handleExportLevel = () => {
     const issues = validateLevel(editorLevel);
     if (issues.length > 0) {
-      setEditorMessage(issues.join(" \n"));
+      setEditorMessage(issues.map((issue) => translateValidationIssue(t, issue)).join(" \n"));
       return;
     }
 
@@ -414,7 +463,7 @@ function App() {
     anchor.download = `${editorLevel.id}.json`;
     anchor.click();
     URL.revokeObjectURL(url);
-    setEditorMessage("Pálya exportálva és a játékhoz hozzáadva.");
+    setEditorMessage(t("messageLevelExportedAndAdded"));
   };
 
   const handleExportLevelsConfig = async () => {
@@ -425,26 +474,26 @@ function App() {
 
     const payload = serializeLevelsConfigToJson(nextLevels);
     await saveConfigFile(payload, "levels.json");
-    setEditorMessage("Konfiguráció exportálva. A fájl felülírható a projekt config állományával.");
+    setEditorMessage(t("messageConfigExportedAndCanBeOverwritten"));
   };
 
   const handleExportOnlineLevelsConfig = async () => {
     const response = await listLevels();
     if (!response.ok) {
-      setEditorMessage(response.error ?? response.message ?? "Nem sikerült online pályákat exportálni.");
+      setEditorMessage(response.error ?? response.message ?? t("messageCouldNotExportOnlineLevels"));
       return;
     }
 
     const items: unknown[] = Array.isArray(response.items) ? response.items : [];
     const onlineLevels = items.map(toEditorLevelFromApiItem).filter((level): level is EditorLevelDraft => level !== null);
     if (onlineLevels.length === 0) {
-      setEditorMessage("Nincs exportálható online pálya.");
+      setEditorMessage(t("messageNoExportableOnlineLevel"));
       return;
     }
 
     const payload = serializeLevelsConfigToJson(onlineLevels);
     await saveConfigFile(payload, "levels.json");
-    setEditorMessage(`Online konfiguráció exportálva (${onlineLevels.length} pálya).`);
+    setEditorMessage(t("messageConfigExportedOnline", { count: onlineLevels.length }));
   };
 
   const handleImportLevel = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -458,7 +507,7 @@ function App() {
       try {
         const parsed = JSON.parse(reader.result as string) as { id?: string; name?: string; path?: string; timeLeft?: number; maxActiveBombs?: number; player?: unknown; exit?: unknown; powerUp?: unknown; enemies?: unknown; layout?: string[] };
         if (!parsed.layout) {
-          throw new Error("Invalid layout");
+          throw new Error(t("messageInvalidLayout"));
         }
 
         const nextLevel = normalizeEditorLevel({
@@ -477,9 +526,9 @@ function App() {
         const nextLevels = [...editorLevels.filter((level) => level.id !== nextLevel.id), nextLevel];
         persistEditorLevels(nextLevels);
         setEditorLevel(nextLevel);
-        setEditorMessage("Pálya importálva és a játékhoz hozzáadva.");
+        setEditorMessage(t("messageLevelImportedAndAdded"));
       } catch {
-        setEditorMessage("Nem sikerült feldolgozni a fájlt.");
+        setEditorMessage(t("messageCouldNotReadFile"));
       }
     };
 
@@ -499,9 +548,9 @@ function App() {
         const normalizedLevels = parsed.levels.map((level) => normalizeEditorLevel(level));
         persistEditorLevels(normalizedLevels);
         setEditorLevel(normalizedLevels[0] ?? createInitialEditorLevel());
-        setEditorMessage("Konfiguráció importálva.");
+        setEditorMessage(t("messageConfigImported"));
       } catch {
-        setEditorMessage("Nem sikerült feldolgozni a konfigfájl tartalmát.");
+        setEditorMessage(t("messageCouldNotReadConfigFile"));
       }
     };
 
@@ -515,20 +564,20 @@ function App() {
 
   const beginKeyCapture = (action: ControlAction) => {
     setPendingControlAction(action);
-    setControlMessage(`${ACTION_LABELS[action]}: nyomj le egy billentyűt (Esc = megszakítás).`);
+    setControlMessage(t("messageKeyCaptureStart", { action: ACTION_LABELS[action] }));
   };
 
   const applyPreset = (preset: ControlBindings, name: string) => {
     setControlBindings(preset);
     setPendingControlAction(null);
-    setControlMessage(`${name} kiosztás alkalmazva.`);
+    setControlMessage(t("messagePresetApplied", { name }));
   };
 
   const handleSaveLevelOnline = async () => {
     const normalizedLevel = normalizeEditorLevel(editorLevel);
     const issues = validateLevel(normalizedLevel);
     if (issues.length > 0) {
-      setEditorMessage(issues.join(" \n"));
+      setEditorMessage(issues.map((issue) => translateValidationIssue(t, issue)).join(" \n"));
       return;
     }
 
@@ -540,7 +589,7 @@ function App() {
     });
 
     if (!response.ok) {
-      setEditorMessage(response.error ?? response.message ?? "Nem sikerült az online mentés.");
+      setEditorMessage(response.error ?? response.message ?? t("messageCouldNotSaveLevelOnline"));
       return;
     }
 
@@ -550,13 +599,13 @@ function App() {
     saveLevelsConfigToStorage(nextLevels);
     setEditorLevel(savedLevel);
     setSelectedLevelId(savedLevel.id);
-    setEditorMessage(response.message ?? "Online mentés sikeres.");
+    setEditorMessage(response.message ?? t("messageOnlineSaveSuccess"));
   };
 
   const handleLoadLevelsOnline = async () => {
     const response = await listLevels();
     if (!response.ok) {
-      setEditorMessage(response.error ?? response.message ?? "Nem sikerült betölteni az online pályákat.");
+      setEditorMessage(response.error ?? response.message ?? t("messageCouldNotLoadOnlineLevels"));
       return;
     }
 
@@ -564,7 +613,7 @@ function App() {
     const onlineLevels = items.map(toEditorLevelFromApiItem).filter((level): level is EditorLevelDraft => level !== null);
 
     if (onlineLevels.length === 0) {
-      setEditorMessage("Online pálya nem található, maradt a lokális lista.");
+      setEditorMessage(t("messageNoOnlineLevelFound"));
       return;
     }
 
@@ -572,19 +621,19 @@ function App() {
     saveLevelsConfigToStorage(onlineLevels);
     setEditorLevel(onlineLevels[0]);
     setSelectedLevelId(onlineLevels[0].id);
-    setEditorMessage(`Online pályák betöltve (${onlineLevels.length}).`);
+    setEditorMessage(t("messageOnlineLevelsLoaded", { count: onlineLevels.length }));
   };
 
   const handleDeleteLevelOnline = async () => {
     const levelId = editorLevel.id.trim();
     if (!levelId) {
-      setEditorMessage("Az online törléshez érvényes pálya ID szükséges.");
+      setEditorMessage(t("messageInvalidLevelIdForDelete"));
       return;
     }
 
     const response = await deleteLevelApi(levelId);
     if (!response.ok) {
-      setEditorMessage(response.error ?? response.message ?? "Nem sikerült törölni az online pályát.");
+      setEditorMessage(response.error ?? response.message ?? t("messageCouldNotDeleteOnlineLevel"));
       return;
     }
 
@@ -595,7 +644,7 @@ function App() {
       saveLevelsConfigToStorage([fallback]);
       setEditorLevel(fallback);
       setSelectedLevelId(fallback.id);
-      setEditorMessage("Online pálya törölve. Új alappálya létrehozva.");
+      setEditorMessage(t("messageOnlineLevelDeletedFallback"));
       return;
     }
 
@@ -603,7 +652,7 @@ function App() {
     saveLevelsConfigToStorage(nextLevels);
     setEditorLevel(nextLevels[0]);
     setSelectedLevelId(nextLevels[0].id);
-    setEditorMessage(response.message ?? "Online pálya törölve.");
+    setEditorMessage(response.message ?? t("messageLevelDeleted"));
   };
 
   const handleSaveControlsOnline = async () => {
@@ -613,17 +662,17 @@ function App() {
     });
 
     if (!response.ok) {
-      setControlMessage(response.error ?? response.message ?? "Nem sikerült online menteni a vezérlést.");
+      setControlMessage(response.error ?? response.message ?? t("messageCouldNotSaveControlsOnline"));
       return;
     }
 
-    setControlMessage(response.message ?? "Vezérlés online mentve.");
+    setControlMessage(response.message ?? t("messageControlsSavedOnline"));
   };
 
   const handleLoadControlsOnline = async () => {
     const response = await getSettings(CONTROL_SETTINGS_KEY);
     if (!response.ok) {
-      setControlMessage(response.error ?? response.message ?? "Nem sikerült betölteni az online vezérlést.");
+      setControlMessage(response.error ?? response.message ?? t("messageCouldNotLoadControlsOnline"));
       return;
     }
 
@@ -631,40 +680,52 @@ function App() {
     const nextBindings = normalizeControlBindings(payload as Partial<ControlBindings>);
     setControlBindings(nextBindings);
     setPendingControlAction(null);
-    setControlMessage(response.message ?? "Vezérlés online betöltve.");
+    setControlMessage(response.message ?? t("messageControlsLoadedOnline"));
   };
 
   return (
     <div className="app-shell">
       <main>
-        <h1>Atomic Bomberman</h1>
-        <p>React + Vite játékszkenner projekt indul.</p>
+        <h1>{t("appTitle")}</h1>
+        <p>{t("appSubtitle")}</p>
+        <div className="language-switcher">
+          <label>
+            {t("languageLabel")}
+            <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+              {getLanguageOptions().map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <div className="mode-switcher">
-          <button type="button" className={activeView === "game" ? "active" : ""} onClick={() => handleViewChange("game")}>
-            Játék
+          <button type="button" className={activeView === "game" ? "active" : ""} onClick={() => handleViewChange("game") }>
+            {t("gameMode")}
           </button>
-          <button type="button" className={activeView === "admin" ? "active" : ""} onClick={() => handleViewChange("admin")}>
-            Admin
+          <button type="button" className={activeView === "admin" ? "active" : ""} onClick={() => handleViewChange("admin") }>
+            {t("adminMode")}
           </button>
         </div>
         {activeView === "game" && <div className="hud">
-          <span>Level: {gameState.levelIndex + 1}</span>
-          <span>Position: {gameState.player.x}, {gameState.player.y}</span>
-          <span>Time: {gameState.timeLeft}s</span>
-          <span>Score: {gameState.score}</span>
-          <span>Bombs: {gameState.bombs.length}/{gameState.maxActiveBombs}</span>
-          <span>Lives: {gameState.player.lives}</span>
-          <span>Speed: {gameState.player.speed}</span>
+          <span>{t("levelPrefix")}: {gameState.levelIndex + 1}</span>
+          <span>{t("positionPrefix")}: {gameState.player.x}, {gameState.player.y}</span>
+          <span>{t("timePrefix")}: {gameState.timeLeft}s</span>
+          <span>{t("scorePrefix")}: {gameState.score}</span>
+          <span>{t("bombsPrefix")}: {gameState.bombs.length}/{gameState.maxActiveBombs}</span>
+          <span>{t("livesPrefix")}: {gameState.player.lives}</span>
+          <span>{t("speedPrefix")}: {gameState.player.speed}</span>
           <button type="button" onClick={handleTogglePause}>
-            {gameState.status === "paused" ? "Resume" : "Pause"}
+            {gameState.status === "paused" ? t("pauseResume") : t("pause")}
           </button>
           <button type="button" onClick={() => setGameState((current) => toggleAudio(current))}>
-            Audio: {gameState.audioEnabled ? "On" : "Off"}
+            {t("audioLabel")}: {gameState.audioEnabled ? t("audioOn") : t("audioOff")}
           </button>
           <button type="button" onClick={handleResetRequest}>
-            Reset
+            {t("reset")}
           </button>
-          <span>Power-up: {gameState.powerUp?.type ?? "none"}</span>
+          <span>{t("powerUpPrefix")}: {gameState.powerUp?.type ?? "none"}</span>
         </div>}
         {activeView === "admin" ? (
           <AdminView
@@ -679,7 +740,7 @@ function App() {
               const nextLevels = [...editorLevels, freshLevel];
               persistEditorLevels(nextLevels);
               selectEditorLevel(freshLevel);
-              setEditorMessage("Új pálya létrehozva.");
+              setEditorMessage(t("messageNewLevelCreated"));
             }}
             onDeleteLevel={() => {
               const nextLevels = editorLevels.filter((level) => level.id !== editorLevel.id);
@@ -687,12 +748,12 @@ function App() {
                 const fallback = createInitialEditorLevel();
                 persistEditorLevels([fallback]);
                 selectEditorLevel(fallback);
-                setEditorMessage("A lista nem lehet üres, új alappálya létrehozva.");
+                setEditorMessage(t("messageLevelListCannotBeEmpty"));
                 return;
               }
               persistEditorLevels(nextLevels);
               selectEditorLevel(nextLevels[0]);
-              setEditorMessage("Pálya törölve.");
+              setEditorMessage(t("messageLevelDeleted"));
             }}
             onSetEditorTool={setEditorTool}
             onSetEditorLevelName={(value) => setEditorLevel((current) => ({ ...current, name: value }))}
@@ -718,6 +779,7 @@ function App() {
             onApplyPreset={applyPreset}
             onSaveControlsOnline={handleSaveControlsOnline}
             onLoadControlsOnline={handleLoadControlsOnline}
+            t={t}
           />
         ) : (
           <GameView
@@ -739,6 +801,7 @@ function App() {
             onTogglePause={handleTogglePause}
             onMove={handleMove}
             onPlaceBomb={handlePlaceBomb}
+            t={t}
           />
         )}
       </main>
