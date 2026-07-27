@@ -30,6 +30,7 @@ export interface TranslationSet {
   nextLevel: string;
   newGame: string;
   retry: string;
+  hudTitle: string;
   pausedTitle: string;
   pausedMessage: string;
   continue: string;
@@ -153,6 +154,7 @@ const DICTIONARY: Record<Language, TranslationSet> = {
     nextLevel: "Következő szint",
     newGame: "Új játék",
     retry: "Újrapróbálás",
+    hudTitle: "Játék állapota",
     pausedTitle: "Szünet",
     pausedMessage: "A játék megállítva. Nyomj P-t vagy a Folytatás gombot a továbblépéshez.",
     continue: "Folytatás",
@@ -272,6 +274,7 @@ const DICTIONARY: Record<Language, TranslationSet> = {
     nextLevel: "Next level",
     newGame: "New game",
     retry: "Try again",
+    hudTitle: "Game status",
     pausedTitle: "Paused",
     pausedMessage: "The game is paused. Press P or the Resume button to continue.",
     continue: "Continue",
@@ -391,6 +394,7 @@ const DICTIONARY: Record<Language, TranslationSet> = {
     nextLevel: "Nächstes Level",
     newGame: "Neues Spiel",
     retry: "Erneut versuchen",
+    hudTitle: "Spielstatus",
     pausedTitle: "Pausiert",
     pausedMessage: "Das Spiel ist pausiert. Drücke P oder den Fortsetzen-Button, um weiterzumachen.",
     continue: "Fortsetzen",

@@ -214,6 +214,21 @@ function deriveStatus(state: GameState, player: PlayerState): GameStatus {
   return "playing";
 }
 
+function buildRespawnedLevelState(state: GameState, remainingLives: number, score: number): GameState {
+  const restarted = createInitialGameState(state.levelIndex);
+
+  return {
+    ...restarted,
+    score,
+    audioEnabled: state.audioEnabled,
+    player: {
+      ...restarted.player,
+      lives: remainingLives,
+      speed: state.player.speed,
+    },
+  };
+}
+
 export function createInitialGameState(levelIndex = DEFAULT_LEVEL_INDEX): GameState {
   const effectiveLevelIndex = Math.max(0, Math.min(levelIndex, getLevelCount() - 1));
   const level = getLevelByIndex(effectiveLevelIndex);
@@ -362,13 +377,21 @@ export function movePlayer(state: GameState, direction: "up" | "down" | "left" |
 
   const playerMovedIntoEnemy = state.enemies.some((enemy) => enemy.alive && enemy.x === nextX && enemy.y === nextY);
   if (playerMovedIntoEnemy) {
+    const remainingLives = Math.max(0, nextState.player.lives - 1);
+    if (remainingLives <= 0) {
+      return {
+        ...nextState,
+        player: {
+          ...nextState.player,
+          lives: 0,
+        },
+        status: "lost",
+      };
+    }
+
     return {
-      ...nextState,
-      player: {
-        ...nextState.player,
-        lives: Math.max(0, nextState.player.lives - 1),
-      },
-      status: "lost",
+      ...buildRespawnedLevelState(nextState, remainingLives, state.score),
+      deadEnemyRemains: state.deadEnemyRemains,
     };
   }
 
@@ -496,7 +519,8 @@ export function tickGame(state: GameState): GameState {
   const playerHit = explosionCells.some(({ x, y }) => state.player.x === x && state.player.y === y);
   const playerCaughtByEnemyAfterMove = movedEnemies.some((enemy) => enemy.x === state.player.x && enemy.y === state.player.y);
   const playerDefeatedThisTick = playerHit || playerCaughtByEnemyBeforeMove || playerCaughtByEnemyAfterMove;
-  const nextPlayer = playerDefeatedThisTick ? { ...state.player, lives: Math.max(0, state.player.lives - 1) } : state.player;
+  const remainingLives = playerDefeatedThisTick ? Math.max(0, state.player.lives - 1) : state.player.lives;
+  const nextPlayer = playerDefeatedThisTick ? { ...state.player, lives: remainingLives } : state.player;
 
   const nextEnemies = enemies.map((enemy) => {
     if (explosionCells.some(({ x, y }) => enemy.x === x && enemy.y === y)) {
@@ -510,7 +534,7 @@ export function tickGame(state: GameState): GameState {
   const exitReached = state.exit?.x === nextPlayer.x && state.exit?.y === nextPlayer.y;
   let nextStatus: GameStatus = state.status;
 
-  if (playerDefeatedThisTick || nextPlayer.lives <= 0 || state.timeLeft <= 1) {
+  if (nextPlayer.lives <= 0 || state.timeLeft <= 1) {
     nextStatus = "lost";
   } else if (exitReached && allEnemiesCleared) {
     nextStatus = "won";
@@ -525,6 +549,13 @@ export function tickGame(state: GameState): GameState {
   const deadEnemyRemains = [...nextDeadEnemyRemains, ...newlyDeadEnemyRemains].filter(
     (cell, index, cells) => cells.findIndex((candidate) => candidate.x === cell.x && candidate.y === cell.y) === index
   );
+
+  if (playerDefeatedThisTick && remainingLives > 0) {
+    return {
+      ...buildRespawnedLevelState(state, remainingLives, nextScore),
+      deadEnemyRemains,
+    };
+  }
 
   return {
     ...state,
@@ -696,16 +727,5 @@ export function advanceToNextLevel(state: GameState): GameState {
 }
 
 export function restartCurrentLevel(state: GameState): GameState {
-  const restarted = createInitialGameState(state.levelIndex);
-
-  return {
-    ...restarted,
-    score: state.score,
-    audioEnabled: state.audioEnabled,
-    player: {
-      ...restarted.player,
-      lives: state.player.lives,
-      speed: state.player.speed,
-    },
-  };
+  return buildRespawnedLevelState(state, state.player.lives, state.score);
 }

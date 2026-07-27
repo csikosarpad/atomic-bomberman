@@ -690,7 +690,7 @@ function App() {
         <p>{t("appSubtitle")}</p>
         <div className="language-switcher">
           <label>
-            {t("languageLabel")}
+            <span>{t("languageLabel")}</span>
             <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
               {getLanguageOptions().map((option) => (
                 <option key={option.value} value={option.value}>
@@ -709,13 +709,9 @@ function App() {
           </button>
         </div>
         {activeView === "game" && <div className="hud">
-          <span>{t("levelPrefix")}: {gameState.levelIndex + 1}</span>
-          <span>{t("positionPrefix")}: {gameState.player.x}, {gameState.player.y}</span>
-          <span>{t("timePrefix")}: {gameState.timeLeft}s</span>
-          <span>{t("scorePrefix")}: {gameState.score}</span>
-          <span>{t("bombsPrefix")}: {gameState.bombs.length}/{gameState.maxActiveBombs}</span>
-          <span>{t("livesPrefix")}: {gameState.player.lives}</span>
-          <span>{t("speedPrefix")}: {gameState.player.speed}</span>
+          
+          <div className="control-bindings">
+            {/* <span>{t("controlsLabel")}</span> */}
           <button type="button" onClick={handleTogglePause}>
             {gameState.status === "paused" ? t("pauseResume") : t("pause")}
           </button>
@@ -725,6 +721,19 @@ function App() {
           <button type="button" onClick={handleResetRequest}>
             {t("reset")}
           </button>
+        </div>
+        <div className="hud-title">
+            <p>{t("hudTitle")}</p>
+            <div className="hud-stats">
+            <span>{t("levelPrefix")}: {gameState.levelIndex + 1}</span>
+            <span>{t("positionPrefix")}: {gameState.player.x}, {gameState.player.y}</span>
+            <span>{t("timePrefix")}: {gameState.timeLeft}s</span>
+            <span>{t("scorePrefix")}: {gameState.score}</span>
+            <span>{t("bombsPrefix")}: {gameState.bombs.length}/{gameState.maxActiveBombs}</span>
+            <span>{t("livesPrefix")}: {gameState.player.lives}</span>
+            <span>{t("speedPrefix")}: {gameState.player.speed}</span>
+            </div>
+          </div>
           <span>{t("powerUpPrefix")}: {gameState.powerUp?.type ?? "none"}</span>
         </div>}
         {activeView === "admin" ? (
@@ -782,27 +791,29 @@ function App() {
             t={t}
           />
         ) : (
-          <GameView
-            gameState={gameState}
-            board={board}
-            bombSet={bombSet}
-            enemySet={enemySet}
-            deadEnemySet={deadEnemySet}
-            blastSet={blastSet}
-            powerUpKey={powerUpKey}
-            exitKey={exitKey}
-            allEnemiesCleared={allEnemiesCleared}
-            exitBlink={exitBlink}
-            showResetOverlay={showResetOverlay}
-            onWinAction={handleWinAction}
-            onResetRequest={handleResetRequest}
-            onResetConfirm={handleResetConfirm}
-            onResetCancel={handleResetCancel}
-            onTogglePause={handleTogglePause}
-            onMove={handleMove}
-            onPlaceBomb={handlePlaceBomb}
-            t={t}
-          />
+          <div className="game-overlay-scope">
+            <GameView
+              gameState={gameState}
+              board={board}
+              bombSet={bombSet}
+              enemySet={enemySet}
+              deadEnemySet={deadEnemySet}
+              blastSet={blastSet}
+              powerUpKey={powerUpKey}
+              exitKey={exitKey}
+              allEnemiesCleared={allEnemiesCleared}
+              exitBlink={exitBlink}
+              showResetOverlay={showResetOverlay}
+              onWinAction={handleWinAction}
+              onResetRequest={handleResetRequest}
+              onResetConfirm={handleResetConfirm}
+              onResetCancel={handleResetCancel}
+              onTogglePause={handleTogglePause}
+              onMove={handleMove}
+              onPlaceBomb={handlePlaceBomb}
+              t={t}
+            />
+          </div>
         )}
       </main>
     </div>

@@ -24,8 +24,23 @@ main {
   width: 100%;
 }
 
-/* --- Buttons --- */
+.language-switcher,
+.mode-switcher,
+.hud {
+  position: relative;
+  z-index: 5;
+}
 
+/* --- Buttons --- */
+.language-switcher {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  span {
+    display: inline-block;
+    margin-right: 4px;
+  }
+}
 .mode-switcher {
   display: flex;
   gap: 8px;
@@ -67,11 +82,40 @@ main {
 /* --- HUD --- */
 
 .hud {
-  display: flex;
-  flex-wrap: wrap;
+  /* display: flex;
+  flex-wrap: wrap; */
   gap: 12px;
   margin: 12px 0 16px;
   font-weight: 600;
+
+  display: grid;
+  grid-template-rows: 1fr 2fr;
+  gap: 12px;
+  outline: 1px solid #2f2f2f;
+  padding: 12px;
+  .control-bindings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .hud-title {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    .hud-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+  }
+}
+
+.game-overlay-scope {
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
+  max-width: 100%;
 }
 
 /* --- Player-facing game area --- */
@@ -423,7 +467,7 @@ main {
   background: rgba(0, 0, 0, 0.75);
   color: white;
   border-radius: 8px;
-  z-index: 1;
+  z-index: 2;
 }
 
 /* --- Admin / editor area --- */

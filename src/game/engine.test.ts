@@ -89,6 +89,7 @@ describe("game engine", () => {
     const withBomb = placeBomb(state);
     const exploded = tickGame({
       ...withBomb,
+      player: { ...withBomb.player, x: 5, y: 5 },
       bombs: [{ x: 1, y: 1, timer: 0, range: 2 }],
     });
 
@@ -223,7 +224,7 @@ describe("game engine", () => {
     expect(exploded.enemies[0].y).toBe(3);
   });
 
-  it("decrements lives and ends the game immediately when the player is hit", () => {
+  it("decrements lives and respawns on the same level when the player is hit", () => {
     const state = createInitialGameState();
 
     const exploded = tickGame({
@@ -233,19 +234,34 @@ describe("game engine", () => {
     });
 
     expect(exploded.player.lives).toBe(2);
-    expect(exploded.status).toBe("lost");
+    expect(exploded.status).toBe("playing");
+    expect(exploded.player.x).toBe(1);
+    expect(exploded.player.y).toBe(1);
   });
 
-  it("decrements lives and loses immediately when moving onto an enemy", () => {
+  it("decrements lives and respawns when moving onto an enemy", () => {
     const state = createInitialGameState();
     state.enemies = [{ x: 2, y: 1, alive: true, trapped: false }];
 
     const moved = movePlayer(state, "right");
 
-    expect(moved.player.x).toBe(2);
-    expect(moved.player.y).toBe(1);
     expect(moved.player.lives).toBe(2);
-    expect(moved.status).toBe("lost");
+    expect(moved.status).toBe("playing");
+    expect(moved.player.x).toBe(1);
+    expect(moved.player.y).toBe(1);
+  });
+
+  it("ends the game when a hit reduces lives to zero", () => {
+    const state = createInitialGameState();
+
+    const exploded = tickGame({
+      ...state,
+      player: { ...state.player, x: 3, y: 3, lives: 1 },
+      bombs: [{ x: 3, y: 3, timer: 0, range: 1 }],
+    });
+
+    expect(exploded.player.lives).toBe(0);
+    expect(exploded.status).toBe("lost");
   });
 
   it("moves enemies toward the player through walkable paths", () => {
