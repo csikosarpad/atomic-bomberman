@@ -5,53 +5,53 @@
   "timeLeft": 90,
   "maxActiveBombs": 3,
   "player": {
-    "x": 5,
+    "x": 7,
     "y": 5,
     "lives": 3,
     "speed": 1
   },
   "exit": {
-    "x": 0,
+    "x": 2,
     "y": 3
   },
   "powerUp": null,
   "enemies": [
     {
-      "x": 8,
+      "x": 10,
       "y": 2
     },
     {
-      "x": 3,
+      "x": 5,
       "y": 3
     },
     {
-      "x": 1,
+      "x": 3,
       "y": 6
     },
     {
-      "x": 1,
+      "x": 3,
       "y": 9
     },
     {
-      "x": 8,
+      "x": 10,
       "y": 6
     },
     {
-      "x": 6,
+      "x": 8,
       "y": 9
     }
   ],
   "layout": [
-    "WWWWWWWWWWW",
-    "W..B.W.W..W",
-    "WBW.WW.W.WW",
-    "..W..B....W",
-    "WBW.W.WWWWW",
-    "W...W..B..W",
-    "W.WWW..W..W",
-    "W.W....W.WW",
-    "W.WW.WBW.WW",
-    "W.B..W.W..W",
-    "WWWWWWWWWWW"
+    "WWWWWWWWWWWWWWW",
+    "W....B.W.W....W",
+    "W..BW.WW.W.W..W",
+    "W...W..B......W",
+    "W..BW.W.WWWW..W",
+    "W.....W..B....W",
+    "W...WWW..W....W",
+    "W...W....W.W..W",
+    "W...WW.WBW.W..W",
+    "W...B..W.W....W",
+    "WWWWWWWWWWWWWWW"
   ]
 }

@@ -9,9 +9,9 @@ describe("game engine", () => {
   it("creates a bordered board with a starting player position", () => {
     const state = createInitialGameState();
 
-    expect(state.width).toBe(11);
+    expect(state.width).toBe(15);
     expect(state.height).toBe(11);
-    expect(state.player).toEqual({ x: 1, y: 1, lives: 3, speed: 1 });
+    expect(state.player).toEqual({ x: 3, y: 1, lives: 3, speed: 1 });
     expect(state.board[0][0]).toBe("wall");
   });
 
@@ -27,19 +27,44 @@ describe("game engine", () => {
 
     const moved = movePlayer(state, "right");
 
-    expect(moved.player).toEqual({ x: 2, y: 1, lives: 3, speed: 1 });
+    expect(moved.player).toEqual({ x: 4, y: 1, lives: 3, speed: 1 });
+  });
+
+  it("loses immediately when the player moves into an enemy", () => {
+    const state = createInitialGameState();
+    const withAdjacentEnemy = {
+      ...state,
+      enemies: [{ ...state.enemies[0], x: 4, y: 1, alive: true }],
+    };
+
+    const moved = movePlayer(withAdjacentEnemy, "right");
+
+    expect(moved.player).toMatchObject({ x: 4, y: 1, lives: 2 });
+    expect(moved.status).toBe("lost");
+  });
+
+  it("does not tunnel through a wall when movement speed exceeds one", () => {
+    const state = createInitialGameState();
+    state.board[1][4] = "wall";
+
+    const moved = movePlayer(
+      { ...state, player: { ...state.player, speed: 2 } },
+      "right",
+    );
+
+    expect(moved.player.x).toBe(3);
   });
 
   it("blocks movement into breakable and wall cells", () => {
     const state = createInitialGameState();
-    state.board[1][2] = "breakable";
-    state.board[1][3] = "wall";
+    state.board[1][4] = "breakable";
+    state.board[1][5] = "wall";
 
     const blockedByBreakable = movePlayer(state, "right");
-    const blockedByWall = movePlayer({ ...state, player: { x: 2, y: 1, lives: 3, speed: 1 } }, "right");
+    const blockedByWall = movePlayer({ ...state, player: { x: 4, y: 1, lives: 3, speed: 1 } }, "right");
 
-    expect(blockedByBreakable.player).toEqual({ x: 1, y: 1, lives: 3, speed: 1 });
-    expect(blockedByWall.player).toEqual({ x: 2, y: 1, lives: 3, speed: 1 });
+    expect(blockedByBreakable.player).toEqual({ x: 3, y: 1, lives: 3, speed: 1 });
+    expect(blockedByWall.player).toEqual({ x: 4, y: 1, lives: 3, speed: 1 });
   });
 
   it("places a bomb at the player's position", () => {
@@ -48,7 +73,7 @@ describe("game engine", () => {
     const withBomb = placeBomb(state);
 
     expect(withBomb.bombs).toHaveLength(1);
-    expect(withBomb.bombs[0]).toMatchObject({ x: 1, y: 1, timer: 3 });
+    expect(withBomb.bombs[0]).toMatchObject({ x: 3, y: 1, timer: 3 });
   });
 
   it("limits simultaneously active bombs and allows placing again after an explosion", () => {
@@ -97,6 +122,42 @@ describe("game engine", () => {
     expect(exploded.board[1][2]).toBe("empty");
   });
 
+  it("shows the blast up to a breakable tile but not behind it", () => {
+    const state = createInitialGameState();
+    state.board[1][4] = "breakable";
+    const exploded = tickGame({
+      ...state,
+      bombs: [{ x: 3, y: 1, timer: 0, range: 4 }],
+      enemies: [{ ...state.enemies[0], x: 5, y: 1 }],
+    });
+
+    expect(exploded.explosions).toEqual(
+      expect.arrayContaining([{ x: 4, y: 1 }]),
+    );
+    expect(exploded.explosions).not.toEqual(
+      expect.arrayContaining([{ x: 5, y: 1 }]),
+    );
+    expect(exploded.enemies[0].alive).toBe(true);
+    expect(exploded.board[1][4]).toBe("empty");
+  });
+
+  it("does not render or apply blast damage through a solid wall", () => {
+    const state = createInitialGameState();
+    state.board[1][4] = "wall";
+    const exploded = tickGame({
+      ...state,
+      bombs: [{ x: 3, y: 1, timer: 0, range: 4 }],
+      player: { ...state.player, x: 5, y: 1 },
+      enemies: [{ ...state.enemies[0], x: 5, y: 1 }],
+    });
+
+    expect(exploded.explosions).not.toEqual(
+      expect.arrayContaining([{ x: 4, y: 1 }, { x: 5, y: 1 }]),
+    );
+    expect(exploded.enemies[0].alive).toBe(true);
+    expect(exploded.player.lives).toBe(3);
+  });
+
   it("round-trips the game state through localStorage", () => {
     const state = createInitialGameState();
     const nextState = movePlayer(state, "right");
@@ -116,7 +177,7 @@ describe("game engine", () => {
     const restored = loadGameStateFromStorage();
 
     expect(restored?.deadEnemyRemains).toEqual([]);
-    expect(restored?.exit).toEqual({ x: 9, y: 9 });
+    expect(restored?.exit).toEqual({ x: 11, y: 9 });
     expect(restored?.status).toBe("playing");
   });
 
@@ -128,14 +189,14 @@ describe("game engine", () => {
     window.localStorage.setItem("atomic-bomberman-save-v1", JSON.stringify(legacyState));
     const restored = loadGameStateFromStorage();
 
-    expect(restored?.levelIndex).toBe(3);
-    expect(restored?.exit).toEqual({ x: 5, y: 6 });
+    expect(restored?.levelIndex).toBe(5);
+    expect(restored?.exit).toEqual({ x: 11, y: 9 });
   });
 
   it("adds custom levels from storage to the available level list", () => {
     saveCustomLevelsToStorage([
       {
-        id: "custom-level",
+        id: "stored-custom-level",
         name: "Custom Level",
         timeLeft: 60,
         maxActiveBombs: 1,
@@ -149,8 +210,8 @@ describe("game engine", () => {
 
     const levels = getAvailableLevels();
 
-    expect(levels).toHaveLength(5);
-    expect(levels[4]).toMatchObject({ id: "custom-level", name: "Custom Level" });
+    expect(levels).toHaveLength(7);
+    expect(levels[6]).toMatchObject({ id: "stored-custom-level", name: "Custom Level" });
   });
 
   it("stores and restores a full config payload with folder paths", () => {
@@ -206,13 +267,44 @@ describe("game engine", () => {
     const state = createInitialGameState();
     const withSingleEnemy = {
       ...state,
-      enemies: [{ x: 1, y: 3, alive: true, trapped: false }],
+      enemies: [{ id: "test-enemy", x: 3, y: 3, alive: true, trapped: false }],
     };
 
     const ticked = tickGame(withSingleEnemy);
 
-    expect(ticked.enemies[0].x).toBe(1);
+    expect(ticked.enemies[0].x).toBe(3);
     expect(ticked.enemies[0].y).toBe(2);
+  });
+
+  it("preserves enemy identities when another enemy is destroyed", () => {
+    const state = createInitialGameState();
+    const survivingEnemy = state.enemies[1];
+
+    const ticked = tickGame({
+      ...state,
+      bombs: [{ x: state.enemies[0].x, y: state.enemies[0].y, timer: 0, range: 1 }],
+      player: { ...state.player, x: 3, y: 1 },
+    });
+
+    const survivor = ticked.enemies.find((enemy) => enemy.id === survivingEnemy.id);
+    expect(survivor?.alive).toBe(true);
+    expect(ticked.enemies.find((enemy) => enemy.id === state.enemies[0].id)?.alive).toBe(false);
+  });
+
+  it("prevents enemies from moving into the same cell", () => {
+    const state = createInitialGameState();
+    const enemies = [
+      { ...state.enemies[0], id: "enemy-a", x: 3, y: 3 },
+      { ...state.enemies[1], id: "enemy-b", x: 5, y: 3 },
+    ];
+    const ticked = tickGame({
+      ...state,
+      player: { ...state.player, x: 4, y: 1 },
+      enemies,
+    });
+
+    const occupied = ticked.enemies.map((enemy) => `${enemy.x},${enemy.y}`);
+    expect(new Set(occupied).size).toBe(occupied.length);
   });
 
   it("supports pause and freezes simulation while paused", () => {
@@ -262,13 +354,13 @@ describe("game engine", () => {
     const cleared = {
       ...state,
       enemies: state.enemies.map((enemy) => ({ ...enemy, alive: false, deathTimer: 0 })),
-      player: { ...state.player, x: 8, y: 9 },
+      player: { ...state.player, x: 10, y: 9 },
     };
 
     const afterTick = tickGame(cleared);
     const won = movePlayer(afterTick, "right");
 
-    expect(afterTick.exit).toEqual({ x: 9, y: 9 });
+    expect(afterTick.exit).toEqual({ x: 11, y: 9 });
     expect(won.status).toBe("won");
   });
 });

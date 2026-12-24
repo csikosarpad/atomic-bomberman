@@ -1,4 +1,4 @@
-# Atomic Bomberman (React)
+# Atomic Bomberman (React + PixiJS)
 
 Ez a projekt egy klasszikus Atomic Bomberman játék React + Vite környezetben.
 
@@ -11,7 +11,8 @@ Ez a projekt egy klasszikus Atomic Bomberman játék React + Vite környezetben.
 
 ## Fő funkciók
 
-- fix pálya méret: 11x11
+- fix, reszponzív játszható pálya: 15x11
+- PixiJS v8 alapú canvas-jelenet deltaidő-vezérelt sprite-animációkkal
 - idővisszaszámlálás, pontszámmérés és mentés localStorage-ba
 - bombák, power-upok, extra élet és sebesség
 - robbanás hatótávolság, robbanásjelzés és villanás effekt
@@ -25,6 +26,16 @@ Ez a projekt egy klasszikus Atomic Bomberman játék React + Vite környezetben.
 - adminban állítható irányítás: fel/le/bal/jobb, bomba és szünet billentyű
 - az admin felületen az online mentés/betöltés és a lokális export/import külön vizuális blokkokban jelenik meg
 - háromnyelvű felület: magyar, angol és német fordítási rendszer központi i18n modullal
+
+## Renderelési architektúra
+
+- A React nézet kezeli a HUD-ot, a beviteli vezérlőket, az adminfelületet és az állapotátmeneteket.
+- A `src/game/` alatti PixiJS renderer birtokolja a canvas-t, a háttér-, pálya- és entitásrétegeket.
+- A játéktér virtuális mérete 720x528 pixel, amely 15 oszlopból és 11 sorból épül fel; desktopon és mobilon ugyanaz a logikai rács méreteződik.
+- A rács logikai lépései PixiJS-interpolációval, irány- és KO-animációkkal jelennek meg; az ellenfelek egymással és a játékossal sem foglalhatják ugyanazt a cellát.
+- A HUD elkülönült React komponens: ipari keretes digitális idő/pontszám blokk, ellenség-, élet-, bomba- és sebességjelzők, valamint kompakt pause/audio/reset vezérlők; mobilon ugyanaz a panel két soros elrendezésre vált.
+- A bomber és tárgy sprite-ok a `plan/bomberman.jpg`, illetve `plan/bombs.jpg` forrásokból készített átlátszó atlaszt használják.
+- Az atlasz újragenerálása: `python scripts/prepare_runtime_sprites.py` (Pillow szükséges hozzá).
 
 ## Fejlesztési irányok
 

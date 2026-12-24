@@ -22,6 +22,7 @@ export interface ExplosionCell {
 import levelsConfig from "@config/levels.json";
 import type { PowerUpState } from "@game/powerups";
 import { createEnemy, type EnemyState } from "@game/enemies";
+import { BOARD_COLUMNS, BOARD_ROWS, normalizeLayoutToBoard, shiftBoardPosition } from "@game/boardConfig";
 
 export type GameStatus = "playing" | "paused" | "won" | "lost";
 
@@ -49,8 +50,8 @@ export interface GameState {
   deadEnemyRemains: DeadEnemyRemain[];
 }
 
-export const DEFAULT_WIDTH = 11;
-export const DEFAULT_HEIGHT = 11;
+export const DEFAULT_WIDTH = BOARD_COLUMNS;
+export const DEFAULT_HEIGHT = BOARD_ROWS;
 const STORAGE_KEY = "atomic-bomberman-save-v1";
 const CUSTOM_LEVELS_STORAGE_KEY = "atomic-bomberman-custom-levels-v1";
 const LEVELS_CONFIG_STORAGE_KEY = "atomic-bomberman-levels-config-v1";
@@ -149,7 +150,17 @@ function mergeLevels(...sources: LevelConfig[][]): LevelConfig[] {
 }
 
 export function getAvailableLevels(): LevelConfig[] {
-  return mergeLevels(parsedLevelsConfig.levels, getCustomLevels(), getStoredLevelsConfig());
+  return mergeLevels(parsedLevelsConfig.levels, getCustomLevels(), getStoredLevelsConfig()).map((level) => {
+    const normalized = normalizeLayoutToBoard(level.layout);
+    return {
+      ...level,
+      layout: normalized.layout,
+      player: shiftBoardPosition(level.player, normalized.offset),
+      exit: shiftBoardPosition(level.exit, normalized.offset),
+      powerUp: level.powerUp ? shiftBoardPosition(level.powerUp, normalized.offset) : null,
+      enemies: level.enemies.map((enemy) => shiftBoardPosition(enemy, normalized.offset)),
+    };
+  });
 }
 
 function getLevelByIndex(levelIndex: number): LevelConfig {
@@ -202,8 +213,9 @@ function decayDeadEnemyRemains(remains: DeadEnemyRemain[]): DeadEnemyRemain[] {
 function deriveStatus(state: GameState, player: PlayerState): GameStatus {
   const reachedExit = state.exit?.x === player.x && state.exit?.y === player.y;
   const allEnemiesCleared = state.enemies.every((enemy) => !enemy.alive);
+  const caughtByEnemy = state.enemies.some((enemy) => enemy.alive && enemy.x === player.x && enemy.y === player.y);
 
-  if (player.lives <= 0 || state.timeLeft <= 0) {
+  if (player.lives <= 0 || state.timeLeft <= 0 || caughtByEnemy) {
     return "lost";
   }
 
@@ -239,7 +251,7 @@ export function createInitialGameState(levelIndex = DEFAULT_LEVEL_INDEX): GameSt
     score: 0,
     powerUp: level.powerUp,
     audioEnabled: true,
-    enemies: level.enemies.map((enemy) => createEnemy(enemy.x, enemy.y)),
+    enemies: level.enemies.map((enemy, index) => createEnemy(enemy.x, enemy.y, `${level.id}:enemy:${index}`)),
     blastPreview: [],
     exit: level.exit,
     status: "playing",
@@ -271,27 +283,36 @@ export function loadGameStateFromStorage(): GameState | null {
     const normalizedLevelIndex = Math.max(0, Math.min(rawLevelIndex, getLevelCount() - 1));
     const fallback = createInitialGameState(normalizedLevelIndex);
     const levelIndexChanged = rawLevelIndex !== normalizedLevelIndex;
+    const boardDimensionsChanged =
+      parsed.width !== undefined &&
+      parsed.height !== undefined &&
+      (parsed.width !== fallback.width || parsed.height !== fallback.height);
 
     return {
       ...fallback,
       ...parsed,
-      player: parsed.player ? { ...fallback.player, ...parsed.player } : fallback.player,
-      board: levelIndexChanged ? fallback.board : parsed.board ?? fallback.board,
-      bombs: levelIndexChanged ? fallback.bombs : parsed.bombs ?? fallback.bombs,
+      player: levelIndexChanged || boardDimensionsChanged ? fallback.player : parsed.player ? { ...fallback.player, ...parsed.player } : fallback.player,
+      board: levelIndexChanged || boardDimensionsChanged ? fallback.board : parsed.board ?? fallback.board,
+      bombs: levelIndexChanged || boardDimensionsChanged ? fallback.bombs : parsed.bombs ?? fallback.bombs,
       maxActiveBombs: levelIndexChanged ? fallback.maxActiveBombs : parsed.maxActiveBombs ?? fallback.maxActiveBombs,
-      explosions: levelIndexChanged ? fallback.explosions : parsed.explosions ?? fallback.explosions,
-      enemies: levelIndexChanged ? fallback.enemies : parsed.enemies ?? fallback.enemies,
-      blastPreview: levelIndexChanged ? fallback.blastPreview : parsed.blastPreview ?? fallback.blastPreview,
-      exit: levelIndexChanged ? fallback.exit : parsed.exit ?? fallback.exit,
-      deadEnemyRemains: levelIndexChanged ? fallback.deadEnemyRemains : parsed.deadEnemyRemains ?? fallback.deadEnemyRemains,
-      powerUp: levelIndexChanged ? fallback.powerUp : parsed.powerUp ?? fallback.powerUp,
+      explosions: levelIndexChanged || boardDimensionsChanged ? fallback.explosions : parsed.explosions ?? fallback.explosions,
+      enemies: levelIndexChanged || boardDimensionsChanged
+        ? fallback.enemies
+        : parsed.enemies?.map((enemy, index) => ({
+            ...enemy,
+            id: enemy.id ?? `${fallback.enemies[index]?.id ?? `loaded:enemy:${index}`}`,
+          })) ?? fallback.enemies,
+      blastPreview: levelIndexChanged || boardDimensionsChanged ? fallback.blastPreview : parsed.blastPreview ?? fallback.blastPreview,
+      exit: levelIndexChanged || boardDimensionsChanged ? fallback.exit : parsed.exit ?? fallback.exit,
+      deadEnemyRemains: levelIndexChanged || boardDimensionsChanged ? fallback.deadEnemyRemains : parsed.deadEnemyRemains ?? fallback.deadEnemyRemains,
+      powerUp: levelIndexChanged || boardDimensionsChanged ? fallback.powerUp : parsed.powerUp ?? fallback.powerUp,
       audioEnabled: parsed.audioEnabled ?? fallback.audioEnabled,
       status: parsed.status ?? fallback.status,
       levelIndex: normalizedLevelIndex,
-      timeLeft: levelIndexChanged ? fallback.timeLeft : parsed.timeLeft ?? fallback.timeLeft,
+      timeLeft: levelIndexChanged || boardDimensionsChanged ? fallback.timeLeft : parsed.timeLeft ?? fallback.timeLeft,
       score: parsed.score ?? fallback.score,
-      width: parsed.width ?? fallback.width,
-      height: parsed.height ?? fallback.height,
+      width: boardDimensionsChanged ? fallback.width : parsed.width ?? fallback.width,
+      height: boardDimensionsChanged ? fallback.height : parsed.height ?? fallback.height,
     };
   } catch {
     return null;
@@ -347,11 +368,32 @@ export function movePlayer(state: GameState, direction: "up" | "down" | "left" |
     right: { x: 1, y: 0 },
   }[direction];
 
-  const steps = state.player.speed;
-  const nextX = state.player.x + delta.x * steps;
-  const nextY = state.player.y + delta.y * steps;
+  let nextX = state.player.x;
+  let nextY = state.player.y;
+  let caughtByEnemy = false;
+  let collectedPowerUp = state.powerUp;
 
-  if (!canMove(state, nextX, nextY)) {
+  for (let step = 0; step < state.player.speed; step += 1) {
+    const candidateX = nextX + delta.x;
+    const candidateY = nextY + delta.y;
+    if (!canMove(state, candidateX, candidateY)) {
+      break;
+    }
+
+    nextX = candidateX;
+    nextY = candidateY;
+    caughtByEnemy = state.enemies.some(
+      (enemy) => enemy.alive && enemy.x === candidateX && enemy.y === candidateY,
+    );
+    if (caughtByEnemy) {
+      break;
+    }
+    if (collectedPowerUp?.x === candidateX && collectedPowerUp.y === candidateY) {
+      break;
+    }
+  }
+
+  if (nextX === state.player.x && nextY === state.player.y) {
     return state;
   }
 
@@ -361,14 +403,16 @@ export function movePlayer(state: GameState, direction: "up" | "down" | "left" |
   };
   const status = deriveStatus(nextState, nextState.player);
 
-  if (nextState.powerUp?.x === nextX && nextState.powerUp?.y === nextY) {
-    const collected = nextState.powerUp.type;
+  if (collectedPowerUp?.x === nextX && collectedPowerUp.y === nextY) {
+    const collected = collectedPowerUp.type;
     return {
       ...nextState,
       powerUp: null,
       player: {
         ...nextState.player,
-        lives: collected === "bomb" ? nextState.player.lives + 1 : nextState.player.lives,
+        lives: collected === "bomb"
+          ? nextState.player.lives + 1 - (caughtByEnemy ? 1 : 0)
+          : Math.max(0, nextState.player.lives - (caughtByEnemy ? 1 : 0)),
         speed: collected === "speed" ? nextState.player.speed + 1 : nextState.player.speed,
       },
       status,
@@ -377,6 +421,9 @@ export function movePlayer(state: GameState, direction: "up" | "down" | "left" |
 
   return {
     ...nextState,
+    player: caughtByEnemy
+      ? { ...nextState.player, lives: Math.max(0, nextState.player.lives - 1) }
+      : nextState.player,
     status,
   };
 }
@@ -418,9 +465,14 @@ function getBlastCells(state: GameState, x: number, y: number, range: number): E
         break;
       }
 
+      const cell = state.board[nextY][nextX];
+      if (cell === "wall") {
+        break;
+      }
+
       cells.push({ x: nextX, y: nextY });
 
-      if (state.board[nextY][nextX] === "wall") {
+      if (cell === "breakable") {
         break;
       }
     }
@@ -458,8 +510,15 @@ export function tickGame(state: GameState): GameState {
 
   const aliveEnemies = state.enemies.filter((enemy) => enemy.alive);
   const blastedEnemies = aliveEnemies.filter((enemy) => explosionCells.some(({ x, y }) => enemy.x === x && enemy.y === y));
-  const survivors = aliveEnemies.filter((enemy) => !blastedEnemies.some((blastedEnemy) => blastedEnemy.x === enemy.x && blastedEnemy.y === enemy.y));
-  const movedEnemies = survivors.map((enemy) => moveEnemy(state, enemy));
+  const survivors = aliveEnemies.filter((enemy) => !blastedEnemies.some((blastedEnemy) => blastedEnemy.id === enemy.id));
+  const occupiedCells = new Set(survivors.map((enemy) => `${enemy.x},${enemy.y}`));
+  const movedEnemies: EnemyState[] = [];
+  for (const enemy of survivors) {
+    occupiedCells.delete(`${enemy.x},${enemy.y}`);
+    const movedEnemy = moveEnemy(state, enemy, occupiedCells);
+    movedEnemies.push(movedEnemy);
+    occupiedCells.add(`${movedEnemy.x},${movedEnemy.y}`);
+  }
   const deadEnemies = [
     ...state.enemies.filter((enemy) => !enemy.alive),
     ...blastedEnemies.map((enemy) => ({ ...enemy, alive: false, trapped: false })),
@@ -532,14 +591,14 @@ function isTrapped(state: GameState, x: number, y: number): boolean {
   });
 }
 
-function moveEnemy(state: GameState, enemy: EnemyState): EnemyState {
+function moveEnemy(state: GameState, enemy: EnemyState, occupiedCells: Set<string>): EnemyState {
   const getNeighbors = (x: number, y: number) =>
     [
       { x: x + 1, y },
       { x: x - 1, y },
       { x, y: y + 1 },
       { x, y: y - 1 },
-    ].filter((next) => isWalkable(state, next.x, next.y));
+    ].filter((next) => isWalkable(state, next.x, next.y) && !occupiedCells.has(`${next.x},${next.y}`));
 
   const findNextStepToPlayer = (): { x: number; y: number } | null => {
     const startKey = `${enemy.x},${enemy.y}`;

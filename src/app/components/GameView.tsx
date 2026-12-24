@@ -1,24 +1,17 @@
-import { hasNextLevel, type CellType, type GameState } from "@game/engine";
-import { resolveCellClass, toCellKey } from "@app/board";
+import { hasNextLevel, type GameState } from "@game/engine";
 import type { TranslationSet } from "@app/i18n";
+import { PixiGameBoard } from "@app/components/PixiGameBoard";
+import { GameHud } from "@app/components/GameHud";
 
 interface GameViewProps {
   gameState: GameState;
-  board: CellType[][];
-  bombSet: Set<string>;
-  enemySet: Set<string>;
-  deadEnemySet: Set<string>;
-  blastSet: Set<string>;
-  powerUpKey: string | null;
-  exitKey: string | null;
-  allEnemiesCleared: boolean;
-  exitBlink: boolean;
   showResetOverlay: boolean;
   onWinAction: () => void;
   onResetRequest: () => void;
   onResetConfirm: () => void;
   onResetCancel: () => void;
   onTogglePause: () => void;
+  onToggleAudio: () => void;
   onMove: (direction: "up" | "down" | "left" | "right") => void;
   onPlaceBomb: () => void;
   t: (key: keyof TranslationSet, values?: Record<string, string | number>) => string;
@@ -26,27 +19,28 @@ interface GameViewProps {
 
 export function GameView({
   gameState,
-  board,
-  bombSet,
-  enemySet,
-  deadEnemySet,
-  blastSet,
-  powerUpKey,
-  exitKey,
-  allEnemiesCleared,
-  exitBlink,
   showResetOverlay,
   onWinAction,
   onResetRequest,
   onResetConfirm,
   onResetCancel,
   onTogglePause,
+  onToggleAudio,
   onMove,
   onPlaceBomb,
   t,
 }: GameViewProps) {
   return (
     <>
+      <div className="game-stage">
+        <GameHud
+          gameState={gameState}
+          onTogglePause={onTogglePause}
+          onToggleAudio={onToggleAudio}
+          onResetRequest={onResetRequest}
+          t={t}
+        />
+        <PixiGameBoard gameState={gameState} label={t("gameBoardLabel")} />
       {(gameState.status === "won" || gameState.status === "lost") && (
         <div className="overlay" role="status" aria-live="polite">
           <h2>{gameState.status === "won" ? t("wonTitle") : t("lostTitle")}</h2>
@@ -85,6 +79,7 @@ export function GameView({
           </div>
         </dialog>
       )}
+      </div>
       <div className="mobile-controls" aria-label={t("mobileControlsLabel")}>
         <button type="button" className="control-button" onClick={() => onMove("up")}>
           ↑
@@ -103,34 +98,6 @@ export function GameView({
         <button type="button" className="control-button" onClick={() => onMove("down")}>
           ↓
         </button>
-      </div>
-      <div className="board" role="grid" aria-label={t("gameBoardLabel")}>
-        {board.map((row, y) =>
-          row.map((cell, x) => {
-            const positionKey = toCellKey(x, y);
-            const isPlayer = gameState.player.x === x && gameState.player.y === y;
-            const bombHere = bombSet.has(positionKey);
-            const powerUpHere = powerUpKey === positionKey;
-            const enemyHere = enemySet.has(positionKey);
-            const deadEnemyHere = deadEnemySet.has(positionKey);
-            const blastHere = blastSet.has(positionKey);
-            const exitHere = exitKey === positionKey;
-            const isExitActive = exitHere && gameState.status === "playing" && allEnemiesCleared;
-            const cellClass = resolveCellClass({
-              isPlayer,
-              bombHere,
-              deadEnemyHere,
-              enemyHere,
-              blastHere,
-              isExitActive,
-              exitBlink,
-              powerUpHere,
-              baseCell: cell,
-            });
-
-            return <div key={`${x}-${y}`} className={cellClass} aria-label={`cell-${x}-${y}`} />;
-          })
-        )}
       </div>
     </>
   );

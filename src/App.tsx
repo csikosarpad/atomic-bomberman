@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AdminView } from "@app/components/AdminView";
 import { GameView } from "@app/components/GameView";
 import { createT, getLanguageOptions, loadLanguage, saveLanguage, type Language } from "@app/i18n";
-import { toCellKey } from "@app/board";
 import { ACTION_LABELS, formatKeyCode, loadControlBindings, normalizeControlBindings, saveControlBindings, toDirectionByCode, type ControlAction, type ControlBindings } from "@app/controls";
 import { deleteLevel as deleteLevelApi, listLevels, saveLevel } from "@/api/levels";
 import { getSettings, saveSettings } from "@/api/settings";
@@ -294,20 +293,6 @@ function App() {
   useEffect(() => {
     saveGameStateToStorage(gameState);
   }, [gameState]);
-
-  const board = useMemo(() => gameState.board, [gameState.board]);
-  const aliveEnemies = useMemo(() => gameState.enemies.filter((enemy) => enemy.alive), [gameState.enemies]);
-  const bombSet = useMemo(() => new Set(gameState.bombs.map((bomb) => toCellKey(bomb.x, bomb.y))), [gameState.bombs]);
-  const enemySet = useMemo(() => new Set(aliveEnemies.map((enemy) => toCellKey(enemy.x, enemy.y))), [aliveEnemies]);
-  const deadEnemySet = useMemo(
-    () => new Set((gameState.deadEnemyRemains ?? []).map((enemy) => toCellKey(enemy.x, enemy.y))),
-    [gameState.deadEnemyRemains]
-  );
-  const blastSet = useMemo(() => new Set((gameState.explosions ?? []).map((blast) => toCellKey(blast.x, blast.y))), [gameState.explosions]);
-  const powerUpKey = gameState.powerUp ? toCellKey(gameState.powerUp.x, gameState.powerUp.y) : null;
-  const exitKey = gameState.exit ? toCellKey(gameState.exit.x, gameState.exit.y) : null;
-  const allEnemiesCleared = aliveEnemies.length === 0;
-  const exitBlink = (Date.now() / 300) % 2 < 1;
 
   const handleMove = (direction: "up" | "down" | "left" | "right") => {
     setGameState((current) => movePlayer(current, direction));
@@ -708,25 +693,6 @@ function App() {
             {t("adminMode")}
           </button>
         </div>
-        {activeView === "game" && <div className="hud">
-          <span>{t("levelPrefix")}: {gameState.levelIndex + 1}</span>
-          <span>{t("positionPrefix")}: {gameState.player.x}, {gameState.player.y}</span>
-          <span>{t("timePrefix")}: {gameState.timeLeft}s</span>
-          <span>{t("scorePrefix")}: {gameState.score}</span>
-          <span>{t("bombsPrefix")}: {gameState.bombs.length}/{gameState.maxActiveBombs}</span>
-          <span>{t("livesPrefix")}: {gameState.player.lives}</span>
-          <span>{t("speedPrefix")}: {gameState.player.speed}</span>
-          <button type="button" onClick={handleTogglePause}>
-            {gameState.status === "paused" ? t("pauseResume") : t("pause")}
-          </button>
-          <button type="button" onClick={() => setGameState((current) => toggleAudio(current))}>
-            {t("audioLabel")}: {gameState.audioEnabled ? t("audioOn") : t("audioOff")}
-          </button>
-          <button type="button" onClick={handleResetRequest}>
-            {t("reset")}
-          </button>
-          <span>{t("powerUpPrefix")}: {gameState.powerUp?.type ?? "none"}</span>
-        </div>}
         {activeView === "admin" ? (
           <AdminView
             editorLevels={editorLevels}
@@ -784,21 +750,13 @@ function App() {
         ) : (
           <GameView
             gameState={gameState}
-            board={board}
-            bombSet={bombSet}
-            enemySet={enemySet}
-            deadEnemySet={deadEnemySet}
-            blastSet={blastSet}
-            powerUpKey={powerUpKey}
-            exitKey={exitKey}
-            allEnemiesCleared={allEnemiesCleared}
-            exitBlink={exitBlink}
             showResetOverlay={showResetOverlay}
             onWinAction={handleWinAction}
             onResetRequest={handleResetRequest}
             onResetConfirm={handleResetConfirm}
             onResetCancel={handleResetCancel}
             onTogglePause={handleTogglePause}
+            onToggleAudio={() => setGameState((current) => toggleAudio(current))}
             onMove={handleMove}
             onPlaceBomb={handlePlaceBomb}
             t={t}

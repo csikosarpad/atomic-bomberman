@@ -21,6 +21,7 @@ export interface TranslationSet {
   bombsPrefix: string;
   livesPrefix: string;
   speedPrefix: string;
+  enemiesPrefix: string;
   mobileControlsLabel: string;
   gameBoardLabel: string;
   wonTitle: string;
@@ -127,7 +128,7 @@ const STORAGE_KEY = "atomic-bomberman-language-v1";
 const DICTIONARY: Record<Language, TranslationSet> = {
   hu: {
     appTitle: "Atomic Bomberman",
-    appSubtitle: "React + Vite játékszkenner projekt indul.",
+    appSubtitle: "PixiJS-alapú, reszponzív Bomberman játék.",
     gameMode: "Játék",
     adminMode: "Admin",
     pauseResume: "Resume",
@@ -144,6 +145,7 @@ const DICTIONARY: Record<Language, TranslationSet> = {
     bombsPrefix: "Bombs",
     livesPrefix: "Lives",
     speedPrefix: "Speed",
+    enemiesPrefix: "Enemies",
     mobileControlsLabel: "Mobile controls",
     gameBoardLabel: "Bomberman board",
     wonTitle: "Győztél!",
@@ -214,7 +216,7 @@ const DICTIONARY: Record<Language, TranslationSet> = {
     messageLevelImported: "Pálya importálva és a játékhoz hozzáadva.",
     messageConfigImported: "Konfiguráció importálva.",
     validationEmptyLayout: "A pálya legalább egy sorból kell álljon.",
-    validationMinSize: "A pálya legalább 3x3 méretű legyen.",
+    validationMinSize: "A pálya mérete pontosan 15x11 legyen.",
     validationRowLength: "Minden sor ugyanannyi oszlopból álljon.",
     validationPlayerMissing: "A játékos kezdőpozíció szükséges.",
     validationExitMissing: "A kijárat pozíciója szükséges.",
@@ -246,7 +248,7 @@ const DICTIONARY: Record<Language, TranslationSet> = {
   },
   en: {
     appTitle: "Atomic Bomberman",
-    appSubtitle: "React + Vite game sandbox project starting up.",
+    appSubtitle: "Responsive Bomberman game powered by PixiJS.",
     gameMode: "Game",
     adminMode: "Admin",
     pauseResume: "Resume",
@@ -263,6 +265,7 @@ const DICTIONARY: Record<Language, TranslationSet> = {
     bombsPrefix: "Bombs",
     livesPrefix: "Lives",
     speedPrefix: "Speed",
+    enemiesPrefix: "Enemies",
     mobileControlsLabel: "Mobile controls",
     gameBoardLabel: "Bomberman board",
     wonTitle: "You won!",
@@ -333,7 +336,7 @@ const DICTIONARY: Record<Language, TranslationSet> = {
     messageLevelImported: "Level imported and added to the game.",
     messageConfigImported: "Config imported.",
     validationEmptyLayout: "The level must have at least one row.",
-    validationMinSize: "The level must be at least 3x3.",
+    validationMinSize: "The level must be exactly 15x11.",
     validationRowLength: "Every row must have the same number of columns.",
     validationPlayerMissing: "A player start position is required.",
     validationExitMissing: "An exit position is required.",
@@ -365,7 +368,7 @@ const DICTIONARY: Record<Language, TranslationSet> = {
   },
   de: {
     appTitle: "Atomic Bomberman",
-    appSubtitle: "React + Vite Spiel-Sandbox-Projekt startet.",
+    appSubtitle: "Responsives Bomberman-Spiel auf PixiJS-Basis.",
     gameMode: "Spiel",
     adminMode: "Admin",
     pauseResume: "Fortsetzen",
@@ -382,6 +385,7 @@ const DICTIONARY: Record<Language, TranslationSet> = {
     bombsPrefix: "Bomben",
     livesPrefix: "Leben",
     speedPrefix: "Tempo",
+    enemiesPrefix: "Gegner",
     mobileControlsLabel: "Mobile Steuerung",
     gameBoardLabel: "Bomberman-Spielbrett",
     wonTitle: "Gewonnen!",
@@ -452,7 +456,7 @@ const DICTIONARY: Record<Language, TranslationSet> = {
     messageLevelImported: "Level importiert und dem Spiel hinzugefügt.",
     messageConfigImported: "Konfiguration importiert.",
     validationEmptyLayout: "Das Level muss mindestens eine Zeile haben.",
-    validationMinSize: "Das Level muss mindestens 3x3 groß sein.",
+    validationMinSize: "Das Level muss exakt 15x11 groß sein.",
     validationRowLength: "Jede Zeile muss gleich viele Spalten haben.",
     validationPlayerMissing: "Eine Startposition für den Spieler ist erforderlich.",
     validationExitMissing: "Eine Ausgangsposition ist erforderlich.",

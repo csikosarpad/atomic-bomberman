@@ -50,7 +50,34 @@ describe("level editor helpers", () => {
 
     const issues = validateLevel(normalizeEditorLevel(level as unknown as Partial<EditorLevelDraft>));
 
-    expect(issues).toEqual(expect.arrayContaining(["A játékos kezdőpozíció szükséges.", "A kijárat pozíciója szükséges."]));
+    expect(issues).toEqual(expect.arrayContaining(["playerMissing", "exitMissing"]));
+  });
+
+  it("normalizes legacy 11x11 levels to the fixed 15x11 playfield", () => {
+    const level = normalizeEditorLevel({
+      player: { x: 1, y: 1, lives: 3, speed: 1 },
+      exit: { x: 9, y: 9 },
+      enemies: [{ x: 8, y: 1 }],
+      layout: [
+        "WWWWWWWWWWW",
+        "W.........W",
+        "W.W.W.W.W.W",
+        "W.........W",
+        "W.W.W.W.W.W",
+        "W.........W",
+        "W.W.W.W.W.W",
+        "W.........W",
+        "W.W.W.W.W.W",
+        "W.........W",
+        "WWWWWWWWWWW",
+      ],
+    });
+
+    expect(level.layout).toHaveLength(11);
+    expect(level.layout.every((row) => row.length === 15)).toBe(true);
+    expect(level.player.x).toBe(3);
+    expect(level.exit.x).toBe(11);
+    expect(level.enemies[0].x).toBe(10);
   });
 
   it("normalizes folder paths and serializes them into a config payload", () => {

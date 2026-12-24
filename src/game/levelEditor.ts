@@ -1,3 +1,5 @@
+import { BOARD_COLUMNS, BOARD_ROWS, normalizeLayoutToBoard, shiftBoardPosition } from "@game/boardConfig";
+
 export type EditorCell = "W" | "B" | ".";
 
 export interface EditorLevelDraft {
@@ -46,17 +48,19 @@ export function createLevelPath(level: Partial<EditorLevelDraft>, fallbackIndex 
 }
 
 export function normalizeEditorLevel(input: Partial<EditorLevelDraft> & { layout?: string[] }): EditorLevelDraft {
+  const normalizedBoard = normalizeLayoutToBoard(input.layout ?? createInitialEditorLevel().layout);
+
   return {
     id: input.id ?? "custom-level",
     name: input.name ?? "Új pálya",
     path: createLevelPath(input),
     timeLeft: input.timeLeft ?? 90,
     maxActiveBombs: input.maxActiveBombs ?? 2,
-    player: input.player ?? { x: 1, y: 1, lives: 3, speed: 1 },
-    exit: input.exit ?? { x: 9, y: 9 },
-    powerUp: input.powerUp ?? null,
-    enemies: input.enemies ?? [],
-    layout: input.layout ?? createInitialEditorLevel().layout,
+    player: shiftBoardPosition(input.player ?? { x: 1, y: 1, lives: 3, speed: 1 }, normalizedBoard.offset),
+    exit: shiftBoardPosition(input.exit ?? { x: BOARD_COLUMNS - 2, y: BOARD_ROWS - 2 }, normalizedBoard.offset),
+    powerUp: input.powerUp ? shiftBoardPosition(input.powerUp, normalizedBoard.offset) : null,
+    enemies: (input.enemies ?? []).map((enemy) => shiftBoardPosition(enemy, normalizedBoard.offset)),
+    layout: normalizedBoard.layout,
   };
 }
 
@@ -68,21 +72,21 @@ export function createInitialEditorLevel(): EditorLevelDraft {
     timeLeft: 90,
     maxActiveBombs: 2,
     player: { x: 1, y: 1, lives: 3, speed: 1 },
-    exit: { x: 9, y: 9 },
+    exit: { x: BOARD_COLUMNS - 2, y: BOARD_ROWS - 2 },
     powerUp: null,
     enemies: [],
     layout: [
-      "WWWWWWWWWWW",
-      "W.........W",
-      "W.W.W.W.W.W",
-      "W.........W",
-      "W.W.W.W.W.W",
-      "W.........W",
-      "W.W.W.W.W.W",
-      "W.........W",
-      "W.W.W.W.W.W",
-      "W.........W",
-      "WWWWWWWWWWW",
+      "WWWWWWWWWWWWWWW",
+      "W.............W",
+      "W.W.W.W.W.W.W.W",
+      "W.............W",
+      "W.W.W.W.W.W.W.W",
+      "W.............W",
+      "W.W.W.W.W.W.W.W",
+      "W.............W",
+      "W.W.W.W.W.W.W.W",
+      "W.............W",
+      "WWWWWWWWWWWWWWW",
     ],
   };
 }
@@ -104,7 +108,7 @@ export function validateLevel(level: EditorLevelDraft): LevelValidationIssue[] {
   const width = level.layout[0]?.length ?? 0;
   const height = level.layout.length;
 
-  if (width < 3 || height < 3) {
+  if (width !== BOARD_COLUMNS || height !== BOARD_ROWS) {
     issues.push("minSize");
   }
 
@@ -145,7 +149,6 @@ export function serializeLevelToJson(level: EditorLevelDraft): string {
     2
   );
 }
-
 export function serializeLevelsConfigToJson(levels: EditorLevelDraft[]): string {
   return JSON.stringify(
     {

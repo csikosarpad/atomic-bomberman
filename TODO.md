@@ -8,7 +8,7 @@
 
 ## Alap játékmotor
 - [x] Fix pálya létrehozása (minimum 10x14)
-- [x] Játékmező renderelése React komponensekkel
+- [x] Játékmező renderelése PixiJS v8 canvas-szal, React lifecycle-kezeléssel
 - [x] Játékos mozgás billentyűzettel
 - [x] Konfigurálható billentyűzet kiosztás (irányok + bomba, nyilak/WASD)
 - [x] Bombák elhelyezése és robbanás logika
@@ -62,6 +62,11 @@
   - [x] Custom pályák futásidőben történő elérhetővé tétele a játékban
 - [x] Admin felület a pályák és beállítások kezeléséhez
 - [x] Mobilbarát vezérlés, érintés kezelése
+- [x] Fix 15x11-es játszható terület desktopon és mobilon
+- [x] Tervképből generált bomber/bomba/power-up sprite atlasz
+- [x] Folyamatos PixiJS mozgásinterpoláció, walk- és knockout animációk
+- [x] Játékos-ellenség és ellenség-ellenség cellaütközések egységes kezelése
+- [x] Desktop/mobile ipari stílusú HUD a képernyőterv alapján
 - [ ] Kontroller/gamepad (konzolos irányítás) támogatás megvalósíthatósági prototípus
 
 ## Megjegyzések
